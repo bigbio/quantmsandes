@@ -60,9 +60,11 @@ def maxDepth() {
 }
 
 /**
- * Each unit with its depth (0 for a search, else one more than its deepest need), every
- * unit it depends on directly or through others (sorted), and whether it is the first
- * search of its group in plan order.
+ * Each unit with its depth (0 for a search, else one more than its deepest need), the
+ * units whose outputs its task stages (sorted), and whether it is the first search of its
+ * group in plan order. A group unit stages every unit it depends on directly or through
+ * others; a per-run unit (extract) stages its run-less ancestors and only its own run's
+ * search, since it reads nothing of the group's other runs.
  */
 def rank(List<Map> all) {
     def byId = all.collectEntries { u -> [(u.id): u] }
@@ -75,7 +77,12 @@ def rank(List<Map> all) {
         if (depth > maxDepth()) {
             error("Plan unit ${u.id} is ${depth} stages after a search; the pipeline runs at most ${maxDepth()}")
         }
-        [unit: u, depth: depth, ancestors: ancestors.sort(), first: firsts.contains(u.id)]
+        def staged = ancestors.findAll { a -> u.run == null || byId[a].run == null || byId[a].run == u.run }
+        def missing = u.needs.findAll { n -> !staged.contains(n) }
+        if (missing) {
+            error("Plan unit ${u.id} needs ${missing.join(', ')} of another run")
+        }
+        [unit: u, depth: depth, staged: staged.sort(), first: firsts.contains(u.id)]
     }
 }
 
@@ -104,19 +111,25 @@ def depthOf(String id, Map byId, Map memo, Set path) {
 }
 
 /**
- * The inputs of the stage units at `depth`: each unit with the outputs of every unit it
- * depends on, as paths relative to the cohort root and the files in the same order. A unit
- * is emitted only once all of them have arrived, joined on unit id.
+ * The inputs of the stage units at `depth`: each unit with the outputs of the units it
+ * stages, as paths relative to the cohort root and the files in the same order. A unit is
+ * emitted only once all of them have arrived, joined on unit id.
  */
 def stageInputs(info, int depth, outputs, cohort_yaml, plan_json) {
     def ch_placed = outputs.map { unit, files ->
         def list = files instanceof List ? files : [files]
-        [unit.id, unit.outputs.collect { rel -> [rel, list.find { f -> f.toString().endsWith("/${rel}") }] }]
+        [unit.id, unit.outputs.collect { rel ->
+            def found = list.find { f -> f.toString().endsWith("/${rel}") }
+            if (found == null) {
+                error("Plan unit ${unit.id} finished without its output ${rel}")
+            }
+            [rel, found]
+        }]
     }
     return info.filter { i -> i.depth == depth }
-        .flatMap { i -> i.ancestors.collect { a -> [a, i] } }
+        .flatMap { i -> i.staged.collect { a -> [a, i] } }
         .combine(ch_placed, by: 0)
-        .map { _id, i, placed -> [groupKey(i.unit.id, i.ancestors.size()), i.unit, placed] }
+        .map { _id, i, placed -> [groupKey(i.unit.id, i.staged.size()), i.unit, placed] }
         .groupTuple()
         .map { _key, us, placed ->
             def all = placed.collectMany { p -> p }.sort { p -> p[0] }

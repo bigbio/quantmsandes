@@ -12,7 +12,7 @@ process ANDES_SEARCH {
     tuple val(unit), path(cohort_yaml), path(plan_json)
 
     output:
-    tuple val(unit), path({ unit.outputs }, hidden: true), emit: outputs
+    tuple val(unit), path({ unit.outputs }, glob: false), emit: outputs
 
     script:
     """

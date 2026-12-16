@@ -12,7 +12,7 @@ process ANDES_STAGE {
     tuple val(unit), path(cohort_yaml), path(plan_json), val(layout), path(needed, stageAs: 'needed*/*')
 
     output:
-    tuple val(unit), path({ unit.outputs }, hidden: true), emit: outputs
+    tuple val(unit), path({ unit.outputs }, glob: false), emit: outputs
 
     script:
     def place = placeNeeded(layout)
