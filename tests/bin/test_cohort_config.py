@@ -75,3 +75,22 @@ def test_andes_config_merged_params_win(tmp_path):
     assert c["sdrfs"] == [{"project": "PXD000001", "sdrf": str(sdrf)}]
     assert c["exclude"] == ["PXD000001.run7"]
     assert c["overrides"] == {"PXD000001": {"search": {"enzyme": "lysc"}}}
+
+
+def test_andes_config_must_be_a_mapping(tmp_path):
+    import pytest
+
+    sdrf = tmp_path / "PXD000001.sdrf.tsv"
+    sdrf.write_text("x\n")
+    for body in ("- a\n- b\n", ""):
+        bad = tmp_path / "bad.yaml"
+        bad.write_text(body)
+        with pytest.raises(subprocess.CalledProcessError) as err:
+            subprocess.run(
+                [sys.executable, str(SCRIPT), "--input", str(sdrf), "--root-folder", "/r",
+                 "--database", "/d", "--name", "n", "--index-cache-dir", "/c",
+                 "--andes-config", str(bad), "--out", str(tmp_path / "o.yaml")],
+                check=True, capture_output=True,
+            )
+        assert b"must be a YAML mapping" in err.value.stderr
+        assert b"Traceback" not in err.value.stderr

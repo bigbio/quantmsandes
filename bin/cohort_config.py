@@ -68,7 +68,9 @@ def build(args):
     user = {}
     if args.andes_config:
         with open(args.andes_config) as fh:
-            user = yaml.safe_load(fh) or {}
+            user = yaml.safe_load(fh)
+        if not isinstance(user, dict):
+            sys.exit(f"{args.andes_config}: the andes config must be a YAML mapping")
     cohort_params = {
         "name": args.name,
         "data_dir": args.root_folder,

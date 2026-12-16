@@ -1,0 +1,44 @@
+nextflow_function {
+
+    name "Test Plan.units"
+    script "tests/plan.nf"
+    function "planUnits"
+    tag "plan"
+
+    test("keeps the seven scheduling keys") {
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def units = function.result
+            assert units.size() == 7
+            assert units.every { it.keySet() as List == ['id', 'kind', 'group', 'run', 'needs', 'outputs', 'size'] }
+            assert units.findAll { it.run == null }.size() > 0
+            assert units.findAll { it.run == null }.every { it.kind.endsWith('finalize') || it.group }
+            assert units.find { it.kind == 'search' }.size.keySet() == ['threads', 'memory_gb'] as Set
+        }
+    }
+
+    test("fails without a units list") {
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/noplan.json"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("no 'units' list")
+        }
+    }
+}

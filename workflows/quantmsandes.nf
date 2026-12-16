@@ -3,6 +3,7 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+include { COHORT_CONFIG         } from '../modules/local/cohort_config/main'
 include { COHORT_PLAN           } from '../modules/local/cohort_plan/main'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
@@ -35,7 +36,7 @@ workflow QUANTMSANDES {
     if( !params.root_folder || !params.database || !params.andes_index_cache_dir ) {
         error "Please provide --root_folder, --database and --andes_index_cache_dir"
     }
-    COHORT_PLAN(
+    COHORT_CONFIG(
         ch_samplesheet,
         params.root_folder,
         params.database,
@@ -43,6 +44,7 @@ workflow QUANTMSANDES {
         params.cohort_name,
         params.andes_index_cache_dir,
     )
+    COHORT_PLAN(COHORT_CONFIG.out.config)
     def ch_units = COHORT_PLAN.out.plan.flatMap { plan -> Plan.units(plan) }
     def ch_multiqc_files = channel.empty()
 
