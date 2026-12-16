@@ -14,7 +14,7 @@ All paths are relative to `--outdir`.
 | ---- | ------- |
 | `cohort.yaml` | andes cohort config written from the pipeline parameters. |
 | `plan.json` | The cohort plan: runs, groups and units with their needs and outputs. |
-| `downstream.json` | Site PTMs found per group and the runs that carry them. TMT groups are marked `label_swap`. |
+| `downstream.json` | Site PTMs found per group and the runs that carry them. TMT groups carry `label_swap`. |
 | `groups/<g>/qpx/` | QPX feature and protein-group parquet of group `<g>`, from `lfq-finalize` or `tmt-finalize`. |
 | `groups/<g>/onsite/<run>.UNIMOD_<n>.psm.parquet` | Per-run onsite PSM table of a site PTM: LucXor scores and local FLR. |
 | `groups/<g>/sites/UNIMOD_<n>.tsv` | Localized sites of a PTM: protein, residue, position, PSMs and studies. A PSM counts at LucXor local FLR <= 0.01. |
@@ -24,7 +24,7 @@ All paths are relative to `--outdir`.
 Site PTMs are phospho (STY, `UNIMOD:21`), acetyl (K, `UNIMOD:1`) and GG (K, `UNIMOD:121`), found
 in a run's variable modifications. Localization uses LucXor scoring and local FLR ([Fermin et al., Mol Cell Proteomics 2013](https://doi.org/10.1074/mcp.M113.028928);
 [Fermin et al., Bioinformatics 2015](https://doi.org/10.1093/bioinformatics/btu788)) on MS2-only mzML
-converted from Thermo `.raw`; other raw formats are not localized.
+converted from Thermo `.raw`; other raw formats are not localized. TMT groups are localized with isobaric-label swap, which onsite applies automatically: for acetyl K and GG K, a K carrying a TMT or TMTpro label is a candidate site, scored with the site mass equal to the PTM mass minus the label mass; a bare K is not a candidate. Phospho never swaps.
 
 The andes protein intensities are not for analysis. Compute peptide and protein quantities
 with [mokume](https://github.com/bigbio/mokume) on the QPX feature files.

@@ -69,10 +69,10 @@ Scheduling rules:
 
 | Step | Task | What it does |
 | ---- | ---- | ------------ |
-| Detect | `DOWNSTREAM` | `downstream.py` lists, per group, the site PTMs among each run's variable modifications (phospho STY `UNIMOD:21`, acetyl K `UNIMOD:1`, GG K `UNIMOD:121`; names resolved through a Unimod alias table). TMT groups are marked `label_swap`. |
+| Detect | `DOWNSTREAM` | `downstream.py` lists, per group, the site PTMs among each run's variable modifications (phospho STY `UNIMOD:21`, acetyl K `UNIMOD:1`, GG K `UNIMOD:121`; names resolved through a Unimod alias table). `label_swap` records the TMT groups. |
 | Select | `SITE_INPUTS` | After the group's finalize unit, keeps target PSMs at q <= 0.01 with the PTM on its residues; writes one ProForma PSM table per run. |
 | Convert | `MS2_MZML` | ThermoRawFileParser, MS2 only; Thermo `.raw` only, other formats fail. |
-| Localize | `ONSITE` | Per run and PTM: LucXor scoring, HCD, neutral losses, 0.02 Da fragment tolerance, local FLR. |
+| Localize | `ONSITE` | Per run and PTM: LucXor scoring, HCD, neutral losses, 0.02 Da fragment tolerance, local FLR. TMT groups are localized with isobaric-label swap, applied by onsite without a pipeline option (lysine-targeted PTMs only; phospho never swaps). |
 | Count | `SITES` | A PSM counts when its local FLR is <= 0.01; one row per protein, residue and position with the number of PSMs and studies. |
 
 LucXor: Fermin et al., Mol Cell Proteomics 2013, doi:10.1074/mcp.M113.028928; Fermin et al.,

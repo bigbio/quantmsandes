@@ -14,8 +14,6 @@ Initial release of bigbio/quantmsandes, created with the [nf-core](https://nf-co
 - Site localization with onsite (LucXor) for phospho (STY), acetyl (K) and GG (K), written to `groups/<g>/sites/UNIMOD_<n>.tsv`.
 - Parameters `--root_folder`, `--database`, `--andes_config`, `--cohort_name`, `--andes_index_cache_dir`, `--andes_container`, `--onsite_container`, `--trfp_container`; a `codon` SLURM profile.
 
-<!-- Evidence tables for this release are added to the pull request text, not here. -->
-
 ### `Fixed`
 
 ### `Dependencies`
