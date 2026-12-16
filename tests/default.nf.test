@@ -18,6 +18,8 @@ nextflow_pipeline {
             assert workflow.success
             assert file("$outputDir/cohort.yaml").exists()
             assert file("$outputDir/plan.json").exists()
+            assert file("$outputDir/groups/lfq/qpx/quantms.feature.parquet").exists()
+            assert file("$outputDir/groups/lfq/qpx/quantms.pg.parquet").exists()
         }
     }
 }
