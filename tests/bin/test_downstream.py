@@ -69,3 +69,17 @@ def test_acetyl_on_other_residue_is_not_a_site(tmp_path):
     runs = [run_entry("a1", "lfq", "Acetyl (S)")]
     got = downstream(tmp_path, runs, [{"name": "lfq", "kind": "lfq"}])
     assert got == {"onsite": []}
+
+
+def test_gg_name_is_glygly(tmp_path):
+    runs = [run_entry("s1", "tmt", "Oxidation (M), TMTpro (K), GG (K)")]
+    got = downstream(tmp_path, runs, [{"name": "tmt", "kind": "tmt"}])
+    assert got == {"onsite": [{"group": "tmt", "ptm": "UNIMOD:121", "residues": "K",
+                               "runs": ["s1"], "label_swap": True}]}
+
+
+def test_phospho_aliases_and_case(tmp_path):
+    runs = [run_entry("p1", "lfq", "Phosphorylation (STY)"), run_entry("p2", "lfq", "phospho (STY), Methyl (K)")]
+    got = downstream(tmp_path, runs, [{"name": "lfq", "kind": "lfq"}])
+    assert got == {"onsite": [{"group": "lfq", "ptm": "UNIMOD:21", "residues": "STY",
+                               "runs": ["p1", "p2"], "label_swap": False}]}

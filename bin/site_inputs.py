@@ -17,24 +17,12 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+import unimod
+
 Q_VALUE_MAX = 0.01
 
-UNIMOD = {
-    "TMTpro": (304.207146, "UNIMOD:2016"),
-    "TMT6plex": (229.162932, "UNIMOD:737"),
-    "Acetyl": (42.010565, "UNIMOD:1"),
-    "GlyGly": (114.042927, "UNIMOD:121"),
-    "Phospho": (79.966331, "UNIMOD:21"),
-    "Oxidation": (15.994915, "UNIMOD:35"),
-    "Carbamidomethyl": (57.021464, "UNIMOD:4"),
-    "Deamidated": (0.984016, "UNIMOD:7"),
-    "Gln->pyro-Glu": (-17.026549, "UNIMOD:28"),
-    "Glu->pyro-Glu": (-18.010565, "UNIMOD:27"),
-    "Carbamyl": (43.005814, "UNIMOD:5"),
-}
 DELTA_TOLERANCE = 0.001
 
-MOD_NAME = re.compile(r"^\s*(.+?)\s*\(([^()]*)\)\s*$")
 FLANKED = re.compile(r"^[A-Z\-]\.(.*)\.[A-Z\-]$")
 TOKEN = re.compile(r"([A-Z])|([+\-]\d+(?:\.\d+)?)")
 SCAN = re.compile(r"scan=(\d+)")
@@ -70,15 +58,16 @@ class Mod:
 
 
 def parse_mod(label, fixed):
-    m = MOD_NAME.match(label)
-    if not m or m.group(1) not in UNIMOD:
+    resolved = unimod.resolve(label)
+    if resolved is None:
         raise ValueError(f"cannot map search modification {label!r} to a Unimod mass")
-    mass, accession = UNIMOD[m.group(1)]
-    where = m.group(2).replace("Protein N-term", "N-term")
+    accession, mass = resolved
+    position = unimod.split(label)[1]
+    where = position.replace("Protein N-term", "N-term")
     nterm = "N-term" in where
     residues = where.replace("N-term", "").replace(" ", "")
     if "C-term" in where or not re.fullmatch(r"[A-Z]*", residues) or not (residues or nterm):
-        raise ValueError(f"cannot map search modification {label!r}: unsupported position {m.group(2)!r}")
+        raise ValueError(f"cannot map search modification {label!r}: unsupported position {position!r}")
     return Mod(label, mass, accession, residues, nterm, fixed)
 
 

@@ -8,6 +8,7 @@ import pyarrow.parquet as pq
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "site_inputs.py"
+sys.path.insert(0, str(SCRIPT.parent))
 _spec = importlib.util.spec_from_file_location("site_inputs", SCRIPT)
 site_inputs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(site_inputs)
@@ -151,3 +152,28 @@ def test_run_without_ptm_psms_gets_no_table(tmp_path):
     psms.write_text(HEADER + psm("r1", 10, 2, 0.001, "K.PEPSK.A", "sp|P1|A"))
     out = run_script(tmp_path, psms, plan, "UNIMOD:21", "STY", ["r1"])
     assert list(out.iterdir()) == []
+
+
+PILOT_ARGS = ["--fixed-mods", "Carbamidomethyl (C), TMTpro (N-term)",
+              "--variable-mods", "Oxidation (M), TMTpro (K), GG (K)"]
+
+
+def test_pilot_gg_peptide_converts_and_is_selected(tmp_path):
+    mods = site_inputs.search_mods(PILOT_ARGS)
+    assert site_inputs.to_proforma("K.L+304.20715HEEELQELQAQLQEQHVQLDVDVSK+114.04293PDLTAALR.D", "id", mods)[0] == (
+        "[UNIMOD:2016]-LHEEELQELQAQLQEQHVQLDVDVSK[UNIMOD:121]PDLTAALR")
+    plan = plan_file(tmp_path, {"PDC1.s1": PILOT_ARGS})
+    psms = tmp_path / "g.target.psms.txt"
+    psms.write_text(HEADER
+                    + psm("PDC1.s1", 81433, 4, 0.001, "K.L+304.20715HEEELQELQAQLQEQHVQLDVDVSK+114.04293PDLTAALR.D", "sp|X|Y")
+                    + psm("PDC1.s1", 81434, 3, 0.001, "R.L+304.20715SNSTSPTSFVAWGGGAGTTHLNVQWQPSGGVTEPGSSGSPLYSPEK+304.20715R.V",
+                          "sp|X|Y"))
+    out = run_script(tmp_path, psms, plan, "UNIMOD:121", "K", ["PDC1.s1"])
+    rows = pq.read_table(out / "PDC1.s1.psm.parquet").to_pylist()
+    assert [(r["scan"], r["charge"]) for r in rows] == [([81433], 4)]
+
+
+def test_tmt10plex_name_resolves_to_tmt6plex_mass():
+    mods = site_inputs.search_mods(["--fixed-mods", "TMT10plex (K), TMT10plex (N-term)"])
+    assert site_inputs.to_proforma("R.A+229.16293PEK+229.16293.L", "id", mods)[0] == (
+        "[UNIMOD:737]-APEK[UNIMOD:737]")
