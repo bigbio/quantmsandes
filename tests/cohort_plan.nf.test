@@ -1,0 +1,33 @@
+nextflow_process {
+
+    name "Test Process COHORT_PLAN"
+    script "../modules/local/cohort_plan/main.nf"
+    process "COHORT_PLAN"
+    tag "modules"
+    tag "cohort_plan"
+
+    test("emits plan.json and cohort.yaml - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
+                input[1] = '/data/raw'
+                input[2] = '/db/human.fasta'
+                input[3] = file('NO_FILE')
+                input[4] = 'demo'
+                input[5] = '/cache/index'
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert path(process.out.config[0]).fileName.toString() == 'cohort.yaml'
+            assert path(process.out.plan[0]).fileName.toString() == 'plan.json'
+            assert path(process.out.plan[0]).json.units == []
+        }
+    }
+}

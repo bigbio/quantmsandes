@@ -3,6 +3,7 @@
     IMPORT MODULES / SUBWORKFLOWS / FUNCTIONS
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 */
+include { COHORT_PLAN           } from '../modules/local/cohort_plan/main'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -18,7 +19,7 @@ include { methodsDescriptionText } from '../subworkflows/local/utils_nfcore_quan
 workflow QUANTMSANDES {
 
     take:
-    ch_samplesheet // channel: samplesheet read in from --input
+    ch_samplesheet // channel: path to the SDRF or SDRF list from --input
     multiqc_config
     multiqc_logo
     multiqc_methods_description
@@ -27,6 +28,22 @@ workflow QUANTMSANDES {
     main:
 
     def ch_versions = channel.empty()
+
+    //
+    // MODULE: andes cohort config and plan
+    //
+    if( !params.root_folder || !params.database || !params.andes_index_cache_dir ) {
+        error "Please provide --root_folder, --database and --andes_index_cache_dir"
+    }
+    COHORT_PLAN(
+        ch_samplesheet,
+        params.root_folder,
+        params.database,
+        params.andes_config ? file(params.andes_config, checkIfExists: true) : file('NO_FILE'),
+        params.cohort_name,
+        params.andes_index_cache_dir,
+    )
+    def ch_units = COHORT_PLAN.out.plan.flatMap { plan -> Plan.units(plan) }
     def ch_multiqc_files = channel.empty()
 
     //
@@ -85,6 +102,7 @@ workflow QUANTMSANDES {
         }
     )
     emit:multiqc_report = MULTIQC.out.report.map { _meta, report -> [report] }.toList() // channel: /path/to/multiqc_report.html
+    units          = ch_units                    // channel: map per plan unit
     versions       = ch_versions                 // channel: [ path(versions.yml) ]
 }
 
