@@ -1,0 +1,128 @@
+//
+// Runs the units of an andes cohort plan: one ANDES_SEARCH task per run, one ANDES_STAGE
+// task per group unit, each started once every unit it needs has emitted its outputs.
+//
+
+include { ANDES_SEARCH as ANDES_SEARCH_FIRST } from '../../../modules/local/andes_search/main'
+include { ANDES_SEARCH as ANDES_SEARCH_REST  } from '../../../modules/local/andes_search/main'
+include { ANDES_STAGE  as ANDES_STAGE_1      } from '../../../modules/local/andes_stage/main'
+include { ANDES_STAGE  as ANDES_STAGE_2      } from '../../../modules/local/andes_stage/main'
+include { ANDES_STAGE  as ANDES_STAGE_3      } from '../../../modules/local/andes_stage/main'
+include { ANDES_STAGE  as ANDES_STAGE_4      } from '../../../modules/local/andes_stage/main'
+
+workflow COHORT {
+
+    take:
+    units       // channel: one map per plan unit (Plan.units)
+    cohort_yaml // channel: value, cohort.yaml
+    plan_json   // channel: value, plan.json
+
+    main:
+    def ch_info = units.toList().flatMap { all -> rank(all) }
+
+    //
+    // The first search of each group runs alone: it writes the group's index cache, which
+    // the group's other searches then read.
+    //
+    ANDES_SEARCH_FIRST(
+        ch_info.filter { i -> i.depth == 0 && i.first }
+            .map { i -> i.unit }
+            .combine(cohort_yaml)
+            .combine(plan_json)
+    )
+    def ch_warm = ANDES_SEARCH_FIRST.out.outputs.map { unit, _files -> [unit.group] }
+    ANDES_SEARCH_REST(
+        ch_info.filter { i -> i.depth == 0 && !i.first }
+            .map { i -> [i.unit.group, i.unit] }
+            .combine(ch_warm, by: 0)
+            .map { _group, unit -> unit }
+            .combine(cohort_yaml)
+            .combine(plan_json)
+    )
+    def ch_outputs = ANDES_SEARCH_FIRST.out.outputs.mix(ANDES_SEARCH_REST.out.outputs)
+
+    ANDES_STAGE_1(stageInputs(ch_info, 1, ch_outputs, cohort_yaml, plan_json))
+    ch_outputs = ch_outputs.mix(ANDES_STAGE_1.out.outputs)
+    ANDES_STAGE_2(stageInputs(ch_info, 2, ch_outputs, cohort_yaml, plan_json))
+    ch_outputs = ch_outputs.mix(ANDES_STAGE_2.out.outputs)
+    ANDES_STAGE_3(stageInputs(ch_info, 3, ch_outputs, cohort_yaml, plan_json))
+    ch_outputs = ch_outputs.mix(ANDES_STAGE_3.out.outputs)
+    ANDES_STAGE_4(stageInputs(ch_info, 4, ch_outputs, cohort_yaml, plan_json))
+    ch_outputs = ch_outputs.mix(ANDES_STAGE_4.out.outputs)
+
+    emit:
+    outputs = ch_outputs // channel: [ unit, [ outputs ] ] of every finished unit
+}
+
+/** The deepest chain of group units after a search: rescore, library, extract, finalize. */
+def maxDepth() {
+    return 4
+}
+
+/**
+ * Each unit with its depth (0 for a search, else one more than its deepest need), every
+ * unit it depends on directly or through others (sorted), and whether it is the first
+ * search of its group in plan order.
+ */
+def rank(List<Map> all) {
+    def byId = all.collectEntries { u -> [(u.id): u] }
+    def memo = [:]
+    def firsts = all.findAll { u -> u.kind == 'search' }
+        .groupBy { u -> u.group }
+        .collect { _group, searches -> searches[0].id } as Set
+    return all.collect { u ->
+        def (depth, ancestors) = depthOf(u.id, byId, memo, [] as Set)
+        if (depth > maxDepth()) {
+            error("Plan unit ${u.id} is ${depth} stages after a search; the pipeline runs at most ${maxDepth()}")
+        }
+        [unit: u, depth: depth, ancestors: ancestors.sort(), first: firsts.contains(u.id)]
+    }
+}
+
+/** The depth and the ancestors of unit `id`; `path` holds the units being visited. */
+def depthOf(String id, Map byId, Map memo, Set path) {
+    if (memo.containsKey(id)) {
+        return memo[id]
+    }
+    if (path.contains(id)) {
+        error("Plan unit ${id} depends on itself")
+    }
+    def unit = byId[id]
+    if (unit == null) {
+        error("A plan unit needs ${id}, which the plan lacks")
+    }
+    def depth = 0
+    def ancestors = [] as Set
+    unit.needs.each { n ->
+        def (d, a) = depthOf(n, byId, memo, path + id)
+        depth = Math.max(depth, d + 1)
+        ancestors.add(n)
+        ancestors.addAll(a)
+    }
+    memo[id] = [depth, ancestors as List]
+    return memo[id]
+}
+
+/**
+ * The inputs of the stage units at `depth`: each unit with the outputs of every unit it
+ * depends on, as paths relative to the cohort root and the files in the same order. A unit
+ * is emitted only once all of them have arrived, joined on unit id.
+ */
+def stageInputs(info, int depth, outputs, cohort_yaml, plan_json) {
+    def ch_placed = outputs.map { unit, files ->
+        def list = files instanceof List ? files : [files]
+        [unit.id, unit.outputs.collect { rel -> [rel, list.find { f -> f.toString().endsWith("/${rel}") }] }]
+    }
+    return info.filter { i -> i.depth == depth }
+        .flatMap { i -> i.ancestors.collect { a -> [a, i] } }
+        .combine(ch_placed, by: 0)
+        .map { _id, i, placed -> [groupKey(i.unit.id, i.ancestors.size()), i.unit, placed] }
+        .groupTuple()
+        .map { _key, us, placed ->
+            def all = placed.collectMany { p -> p }.sort { p -> p[0] }
+            [us[0], all.collect { p -> p[0] }, all.collect { p -> p[1] }]
+        }
+        .combine(cohort_yaml)
+        .combine(plan_json)
+        .map { unit, layout, files, config, plan -> [unit, config, plan, layout, files] }
+}
