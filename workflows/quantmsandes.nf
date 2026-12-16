@@ -6,6 +6,7 @@
 include { COHORT_CONFIG         } from '../modules/local/cohort_config/main'
 include { COHORT_PLAN           } from '../modules/local/cohort_plan/main'
 include { COHORT                } from '../subworkflows/local/cohort/main'
+include { LOCALIZE              } from '../subworkflows/local/localize/main'
 include { MULTIQC                } from '../modules/nf-core/multiqc/main'
 include { paramsSummaryMap       } from 'plugin/nf-schema'
 include { paramsSummaryMultiqc   } from '../subworkflows/nf-core/utils_nfcore_pipeline'
@@ -48,6 +49,7 @@ workflow QUANTMSANDES {
     COHORT_PLAN(COHORT_CONFIG.out.config)
     def ch_units = COHORT_PLAN.out.plan.flatMap { plan -> Plan.units(plan) }
     COHORT(ch_units, COHORT_CONFIG.out.config.first(), COHORT_PLAN.out.plan.first())
+    LOCALIZE(COHORT.out.outputs, COHORT_PLAN.out.plan.first(), channel.value(file(params.database, checkIfExists: true)))
     def ch_multiqc_files = channel.empty()
 
     //

@@ -23,15 +23,20 @@ process COHORT_PLAN {
         unit('extract:lfq:stub', 'extract', 'stub', ['library:lfq'], ['groups/lfq/quant/stub.extract.parquet']),
         unit('lfq-finalize:lfq', 'lfq-finalize', null, ['extract:lfq:stub'], ['groups/lfq/qpx/quantms.feature.parquet', 'groups/lfq/qpx/quantms.pg.parquet']),
     ]
+    def runs = [
+        [run: 'stub', project: 'stub', file: "${params.root_folder}/stub.raw".toString(), stage_as: 'stub.raw', kind: 'lfq', group: 'lfq',
+         args: ['--fixed-mods', 'Carbamidomethyl (C)', '--variable-mods', 'Oxidation (M), Phospho (STY)', '--lfq']],
+    ]
+    def groups = [[name: 'lfq', kind: 'lfq', dir: 'groups/lfq']]
     """
     cat <<'EOF' > plan.json
-    ${groovy.json.JsonOutput.toJson([units: units])}
+    ${groovy.json.JsonOutput.toJson([runs: runs, groups: groups, units: units])}
     EOF
     """
 }
 
 /**
- * A unit of the one-run LFQ plan the stub writes, with its marker after `outputs`.
+ * A unit of the one-run LFQ phospho plan the stub writes, with its marker after `outputs`.
  */
 def unit(String id, String kind, String run, List needs, List outputs) {
     return [id: id, kind: kind, group: 'lfq', run: run, needs: needs, outputs: outputs + [".done/${id}".toString()], size: [threads: 1, memory_gb: 1]]

@@ -1,0 +1,68 @@
+nextflow_workflow {
+
+    name "Test Subworkflow LOCALIZE"
+    script "../subworkflows/local/localize/main.nf"
+    workflow "LOCALIZE"
+    config "./cohort.config"
+    tag "subworkflows"
+    tag "localize"
+
+    test("localizes only the runs that search a site PTM - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-tmt-lfq.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                    .filter { u -> u.kind == 'rescore' || u.kind.endsWith('finalize') }
+                    .map { u ->
+                        [u, u.outputs.collect { o ->
+                            o.endsWith('.target.psms.txt')
+                                ? file("\${projectDir}/tests/data/localize/\${o.tokenize('/')[-1]}")
+                                : file("/finished/\${o}")
+                        }]
+                    }
+                input[1] = channel.value(plan)
+                input[2] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            def lines = new File("${launchDir}/meta/trace.csv").readLines()
+            def header = lines[0].split('\t') as List
+            def tasks = lines.drop(1).collect { l -> [header, l.split('\t') as List].transpose().collectEntries() }
+            def tags = { String process ->
+                tasks.findAll { t -> t.name.contains(":${process} (") || t.name.startsWith("${process} (") }
+                    .collect { t -> (t.name =~ /\((.*)\)$/)[0][1] } as Set
+            }
+            assert tasks.every { t -> t.status == 'COMPLETED' }
+            assert tags('DOWNSTREAM') == ['plan-tmt-lfq'] as Set
+            assert tags('SITE_INPUTS') == ['tmt:UNIMOD:21', 'lfq:UNIMOD:21', 'lfq:UNIMOD:121'] as Set
+            assert tags('MS2_MZML') == ['t1', 'l1'] as Set
+            assert tags('ONSITE') == ['t1:UNIMOD:21', 'l1:UNIMOD:21', 'l1:UNIMOD:121'] as Set
+            assert tags('SITES') == ['tmt:UNIMOD:21', 'lfq:UNIMOD:21', 'lfq:UNIMOD:121'] as Set
+
+            def downstream = path("$outputDir/downstream.json").json.onsite
+            assert downstream == [
+                [group: 'lfq', ptm: 'UNIMOD:21', residues: 'STY', runs: ['l1'], label_swap: false],
+                [group: 'lfq', ptm: 'UNIMOD:121', residues: 'K', runs: ['l1'], label_swap: false],
+                [group: 'tmt', ptm: 'UNIMOD:21', residues: 'STY', runs: ['t1'], label_swap: true],
+            ]
+            assert file("$outputDir/groups/tmt/onsite/t1.UNIMOD_21.psm.parquet").exists()
+            assert file("$outputDir/groups/lfq/onsite/l1.UNIMOD_121.psm.parquet").exists()
+            assert !file("$outputDir/groups/tmt/onsite/t2.UNIMOD_21.psm.parquet").exists()
+            assert file("$outputDir/groups/tmt/sites/UNIMOD_21.tsv").exists()
+            assert file("$outputDir/groups/lfq/sites/UNIMOD_21.tsv").exists()
+            assert file("$outputDir/groups/lfq/sites/UNIMOD_121.tsv").exists()
+            assert workflow.out.sites.size() == 3
+        }
+    }
+}

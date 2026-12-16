@@ -208,5 +208,77 @@
    },
    "args": []
   }
+ ],
+ "runs": [
+  {
+   "run": "t1",
+   "project": "PXD1",
+   "file": "/data/raw/t1.raw",
+   "dir": "runs/t1",
+   "stage_as": "t1.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M), Phospho (STY)"
+   ]
+  },
+  {
+   "run": "t2",
+   "project": "PXD1",
+   "file": "/data/raw/t2.raw",
+   "dir": "runs/t2",
+   "stage_as": "t2.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M)"
+   ]
+  },
+  {
+   "run": "l1",
+   "project": "PXD2",
+   "file": "/data/raw/l1.raw",
+   "dir": "runs/l1",
+   "stage_as": "l1.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M), Phospho (STY), GlyGly (K)"
+   ]
+  },
+  {
+   "run": "l2",
+   "project": "PXD2",
+   "file": "/data/raw/l2.raw",
+   "dir": "runs/l2",
+   "stage_as": "l2.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)"
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "name": "tmt",
+   "kind": "tmt",
+   "dir": "groups/tmt"
+  },
+  {
+   "name": "lfq",
+   "kind": "lfq",
+   "dir": "groups/lfq"
+  }
  ]
 }

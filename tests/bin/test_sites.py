@@ -1,0 +1,77 @@
+import csv
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "sites.py"
+
+HEADER = "PSMId\tfilename\tscore\tq-value\tposterior_error_prob\tpeptide\tproteinIds\n"
+
+
+def candidate(position, aa, accession, assigned, flr):
+    return {"position": position, "amino_acid": aa, "name": "Phospho", "accession": accession,
+            "assigned": assigned,
+            "scores": [{"score_name": "onsite_lucxor_local_flr", "score_value": flr},
+                       {"score_name": "onsite_lucxor_delta_score", "score_value": 10.0}]}
+
+
+def onsite_table(path, rows):
+    pq.write_table(pa.Table.from_pylist(rows), path)
+
+
+def row(feature_id, run, sequence, candidates):
+    return {"feature_id": feature_id, "peptidoform": sequence, "sequence": sequence, "charge": 2,
+            "run_file_name": run, "scan": [feature_id + 1], "modification_candidates": candidates}
+
+
+def run_sites(tmp_path, onsite_files):
+    fasta = tmp_path / "db.fasta"
+    fasta.write_text(">sp|P1|A desc\nMKAAPEPSKLL\n>sp|P2|B\nGGPEPSKGG\n>sp|P3|C\nMATCK\n")
+    psms = tmp_path / "g.target.psms.txt"
+    lines = [
+        "r1/scan=1_1_2\tr1\t1\t0.001\t0.001\tK.PEPS+79.96633K.L\tsp|P1|A\tsp|P2|B\n",
+        "r2/scan=2_2_2\tr2\t1\t0.001\t0.001\tK.PEPS+79.96633K.L\tsp|P1|A\n",
+        "r2/scan=3_3_2\tr2\t1\t0.001\t0.001\tK.PEPS+79.96633K.L\tsp|P1|A\n",
+        "r1/scan=4_4_2\tr1\t1\t0.001\t0.001\tM.AT+79.96633CK.-\tsp|P3|C\n",
+    ]
+    psms.write_text(HEADER + "".join(lines))
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"runs": [{"run": "r1", "project": "PXD1"}, {"run": "r2", "project": "PXD2"}],
+                                "units": []}))
+    out = tmp_path / "UNIMOD_21.tsv"
+    subprocess.run([sys.executable, str(SCRIPT), "--onsite", *map(str, onsite_files), "--psms", str(psms),
+                    "--fasta", str(fasta), "--plan", str(plan), "--ptm", "UNIMOD:21", "--out", str(out)],
+                   check=True)
+    with out.open() as f:
+        reader = csv.DictReader(f, delimiter="\t")
+        assert reader.fieldnames == ["protein", "residue", "position", "psms", "studies"]
+        return list(reader)
+
+
+def test_counts_confident_sites_per_protein_position(tmp_path):
+    a = tmp_path / "r1.UNIMOD_21.psm.parquet"
+    onsite_table(a, [
+        row(0, "r1", "PEPSK", [candidate(4, "S", "UNIMOD:21", True, 0.001),
+                               candidate(2, "E", "UNIMOD:21", False, 0.001)]),
+        row(3, "r1", "ATCK", [candidate(2, "T", "UNIMOD:21", True, 0.2)]),
+    ])
+    b = tmp_path / "r2.UNIMOD_21.psm.parquet"
+    onsite_table(b, [
+        row(1, "r2", "PEPSK", [candidate(4, "S", "UNIMOD:21", True, 0.005)]),
+        row(2, "r2", "PEPSK", [candidate(1, "P", "UNIMOD:21", True, 0.001),
+                               candidate(4, "S", "UNIMOD:21", False, 0.001)]),
+    ])
+    got = run_sites(tmp_path, [a, b])
+    assert got == [
+        {"protein": "sp|P1|A", "residue": "P", "position": "5", "psms": "1", "studies": "1"},
+        {"protein": "sp|P1|A", "residue": "S", "position": "8", "psms": "2", "studies": "2"},
+        {"protein": "sp|P2|B", "residue": "S", "position": "6", "psms": "1", "studies": "1"},
+    ]
+
+
+def test_no_onsite_tables_writes_header_only(tmp_path):
+    assert run_sites(tmp_path, []) == []

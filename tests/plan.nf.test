@@ -41,4 +41,27 @@ nextflow_function {
             assert function.stdout.toString().contains("no 'units' list")
         }
     }
+
+    test("reads the id, group and raw file of each run") {
+
+        function "planRuns"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-tmt-lfq.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [
+                [run: 't1', group: 'tmt', file: '/data/raw/t1.raw'],
+                [run: 't2', group: 'tmt', file: '/data/raw/t2.raw'],
+                [run: 'l1', group: 'lfq', file: '/data/raw/l1.raw'],
+                [run: 'l2', group: 'lfq', file: '/data/raw/l2.raw'],
+            ]
+        }
+    }
 }
