@@ -8,7 +8,7 @@ process SITE_INPUTS {
         'biocontainers/quantms-utils:0.0.25--pyh106432d_0'}"
 
     input:
-    tuple val(entry), path(psms)
+    tuple val(entry), path(psms), path(plan_json)
 
     output:
     tuple val(entry), path('psm/*.psm.parquet', arity: '0..*'), emit: psms
@@ -17,7 +17,9 @@ process SITE_INPUTS {
     """
     site_inputs.py \\
         --psms ${psms} \\
+        --plan ${plan_json} \\
         --ptm '${entry.ptm}' \\
+        --residues '${entry.residues}' \\
         --runs ${entry.runs.collect { r -> "'${r}'" }.join(' ')} \\
         --out-dir psm
     """

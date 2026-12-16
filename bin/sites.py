@@ -2,7 +2,8 @@
 """Count the localized sites of one PTM in a group from its onsite PSM tables.
 
 A PSM counts when its LucXor local FLR (the largest `onsite_lucxor_local_flr` over its candidates
-of the PTM) is at most 0.01; its sites are the candidates of the PTM with `assigned` true. The
+of the PTM) is at most 0.01; its sites are the candidates of the PTM with `assigned` true on one
+of the PTM's residues. The
 proteins of a PSM come from the group's PSM file (row `feature_id`, see site_inputs.py); a site's
 protein position is the first exact match of the peptide in the FASTA protein plus its position in
 the peptide. Writes one row per (protein, residue, position) with the number of PSMs and of
@@ -63,6 +64,7 @@ def main():
     parser.add_argument("--fasta", required=True, help="protein database")
     parser.add_argument("--plan", required=True, help="andes cohort plan.json (run projects)")
     parser.add_argument("--ptm", required=True, help="Unimod accession, e.g. UNIMOD:21")
+    parser.add_argument("--residues", required=True, help="residues the PTM is localized on, e.g. STY")
     parser.add_argument("--out", required=True, help="sites TSV to write")
     args = parser.parse_args()
 
@@ -85,7 +87,7 @@ def main():
             if flr is None or flr > FLR_MAX:
                 continue
             sites = {(c["position"], c["amino_acid"]) for c in candidates
-                     if c["accession"] == args.ptm and c["assigned"]}
+                     if c["accession"] == args.ptm and c["assigned"] and c["amino_acid"] in args.residues}
             for protein in proteins_of[r["feature_id"]]:
                 start = fasta.get(protein, "").find(r["sequence"])
                 if start < 0:

@@ -41,7 +41,7 @@ workflow LOCALIZE {
     def ch_site_inputs = ch_entries.map { e -> [e.group, e] }
         .combine(ch_ready, by: 0)
         .map { _group, e, psms -> [e, psms] }
-    SITE_INPUTS(ch_site_inputs)
+    SITE_INPUTS(ch_site_inputs.combine(plan_json))
 
     MS2_MZML(
         ch_entries.flatMap { e -> e.runs }

@@ -23,6 +23,7 @@ process SITES {
         --fasta ${fasta} \\
         --plan ${plan_json} \\
         --ptm '${entry.ptm}' \\
+        --residues '${entry.residues}' \\
         --out '${out}'
     """
 
