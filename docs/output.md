@@ -6,14 +6,28 @@ This document describes the output produced by the pipeline. Most of the plots a
 
 The directories listed below will be created in the results directory after the pipeline has finished. All paths are relative to the top-level results directory.
 
-<!-- TODO nf-core: Write this documentation describing your workflow's output -->
-
 ## Pipeline overview
 
-The pipeline is built using [Nextflow](https://www.nextflow.io/) and processes data using the following steps:
+All paths are relative to `--outdir`.
 
-- [MultiQC](#multiqc) - Aggregate report describing results and QC from the whole pipeline
-- [Pipeline information](#pipeline-information) - Report metrics generated during the workflow execution
+| Path | Content |
+| ---- | ------- |
+| `cohort.yaml` | andes cohort config written from the pipeline parameters. |
+| `plan.json` | The cohort plan: runs, groups and units with their needs and outputs. |
+| `downstream.json` | Site PTMs found per group and the runs that carry them. TMT groups are marked `label_swap`. |
+| `groups/<g>/qpx/` | QPX feature and protein-group parquet of group `<g>`, from `lfq-finalize` or `tmt-finalize`. |
+| `groups/<g>/onsite/<run>.UNIMOD_<n>.psm.parquet` | Per-run onsite PSM table of a site PTM: LucXor scores and local FLR. |
+| `groups/<g>/sites/UNIMOD_<n>.tsv` | Localized sites of a PTM: protein, residue, position, PSMs and studies. A PSM counts at LucXor local FLR <= 0.01. |
+| `multiqc/` | MultiQC report (below). |
+| `pipeline_info/` | Nextflow reports and software versions (below). |
+
+Site PTMs are phospho (STY, `UNIMOD:21`), acetyl (K, `UNIMOD:1`) and GG (K, `UNIMOD:121`), found
+in a run's variable modifications. Localization uses LucXor scoring and local FLR ([Fermin et al., Mol Cell Proteomics 2013](https://doi.org/10.1074/mcp.M113.028928);
+[Fermin et al., Bioinformatics 2015](https://doi.org/10.1093/bioinformatics/btu788)) on MS2-only mzML
+converted from Thermo `.raw`; other raw formats are not localized.
+
+The andes protein intensities are not for analysis. Compute peptide and protein quantities
+with [mokume](https://github.com/bigbio/mokume) on the QPX feature files.
 
 ### MultiQC
 
