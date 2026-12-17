@@ -69,6 +69,13 @@ def test_variable_n_terminal_acetyl_on_first_residue():
     assert site_inputs.to_proforma("-.M+42.01057SEPK.A", "id", PHOSPHO)[0] == "[UNIMOD:1]-MSEPK"
 
 
+def test_to_proforma_strips_underscore_flank():
+    _, n_sequence, _ = site_inputs.to_proforma("_.M+42.01057SEPK.A", "id", PHOSPHO)
+    assert n_sequence == "MSEPK"
+    _, c_sequence, _ = site_inputs.to_proforma("K.AEM+15.99492SEPK._", "id", PHOSPHO)
+    assert c_sequence == "AEMSEPK"
+
+
 def test_fixed_modification_must_be_in_the_sum():
     with pytest.raises(ValueError, match=r"\+15\.99492.*r1/scan=5_5_2"):
         site_inputs.to_proforma("K.M+15.99492PEPK.A", "r1/scan=5_5_2", TMTPRO)

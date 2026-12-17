@@ -23,7 +23,7 @@ Q_VALUE_MAX = 0.01
 
 DELTA_TOLERANCE = 0.001
 
-FLANKED = re.compile(r"^[A-Z\-]\.(.*)\.[A-Z\-]$")
+FLANKED = re.compile(r"^[A-Z_\-]\.(.*)\.[A-Z_\-]$")
 TOKEN = re.compile(r"([A-Z])|([+\-]\d+(?:\.\d+)?)")
 SCAN = re.compile(r"scan=(\d+)")
 
