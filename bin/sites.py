@@ -57,6 +57,12 @@ def local_flr(candidates, ptm):
     return max(values) if values else None
 
 
+def on_residues(aa, residues):
+    """Whether a candidate's amino acid is one of the PTM's residues; an empty or missing one
+    is not."""
+    return isinstance(aa, str) and len(aa) == 1 and aa in residues
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--onsite", nargs="*", default=[], help="onsite output PSM tables of the group")
@@ -86,8 +92,10 @@ def main():
             flr = local_flr(candidates, args.ptm)
             if flr is None or flr > FLR_MAX:
                 continue
+            if r["run_file_name"] not in project:
+                sys.exit(f"sites.py: {path}: run {r['run_file_name']} is not in the plan {args.plan}")
             sites = {(c["position"], c["amino_acid"]) for c in candidates
-                     if c["accession"] == args.ptm and c["assigned"] and c["amino_acid"] in args.residues}
+                     if c["accession"] == args.ptm and c["assigned"] and on_residues(c["amino_acid"], args.residues)}
             for protein in proteins_of[r["feature_id"]]:
                 start = fasta.get(protein, "").find(r["sequence"])
                 if start < 0:

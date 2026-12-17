@@ -28,7 +28,7 @@ def row(feature_id, run, sequence, candidates):
             "run_file_name": run, "scan": [feature_id + 1], "modification_candidates": candidates}
 
 
-def run_sites(tmp_path, onsite_files, ptm="UNIMOD:21", residues="STY"):
+def run_sites(tmp_path, onsite_files, ptm="UNIMOD:21", residues="STY", fails=False):
     fasta = tmp_path / "db.fasta"
     fasta.write_text(">sp|P1|A desc\nMKAAPEPSKLL\n>sp|P2|B\nGGPEPSKGG\n>sp|P3|C\nMATCK\n")
     psms = tmp_path / "g.target.psms.txt"
@@ -43,10 +43,13 @@ def run_sites(tmp_path, onsite_files, ptm="UNIMOD:21", residues="STY"):
     plan.write_text(json.dumps({"runs": [{"run": "r1", "project": "PXD1"}, {"run": "r2", "project": "PXD2"}],
                                 "units": []}))
     out = tmp_path / f"{ptm.replace(':', '_')}.tsv"
-    subprocess.run([sys.executable, str(SCRIPT), "--onsite", *map(str, onsite_files), "--psms", str(psms),
-                    "--fasta", str(fasta), "--plan", str(plan), "--ptm", ptm, "--residues", residues,
-                    "--out", str(out)],
-                   check=True)
+    done = subprocess.run([sys.executable, str(SCRIPT), "--onsite", *map(str, onsite_files), "--psms", str(psms),
+                           "--fasta", str(fasta), "--plan", str(plan), "--ptm", ptm, "--residues", residues,
+                           "--out", str(out)],
+                          check=not fails, capture_output=True, text=True)
+    if fails:
+        assert done.returncode != 0
+        return done.stderr
     with out.open() as f:
         reader = csv.DictReader(f, delimiter="\t")
         assert reader.fieldnames == ["protein", "residue", "position", "psms", "studies"]
@@ -89,3 +92,22 @@ def test_only_sites_on_the_ptm_residues(tmp_path):
         {"protein": "sp|P1|A", "residue": "K", "position": "9", "psms": "1", "studies": "1"},
         {"protein": "sp|P2|B", "residue": "K", "position": "7", "psms": "1", "studies": "1"},
     ]
+
+
+def test_empty_or_missing_amino_acid_is_not_a_site(tmp_path):
+    a = tmp_path / "r1.UNIMOD_21.psm.parquet"
+    onsite_table(a, [
+        row(0, "r1", "PEPSK", [candidate(4, "S", "UNIMOD:21", True, 0.001),
+                               candidate(3, "", "UNIMOD:21", True, 0.001),
+                               candidate(2, None, "UNIMOD:21", True, 0.001)]),
+    ])
+    got = run_sites(tmp_path, [a])
+    assert [(g["protein"], g["residue"], g["position"]) for g in got] == [
+        ("sp|P1|A", "S", "8"), ("sp|P2|B", "S", "6")]
+
+
+def test_a_run_missing_from_the_plan_is_an_error(tmp_path):
+    a = tmp_path / "r9.UNIMOD_21.psm.parquet"
+    onsite_table(a, [row(0, "r9", "PEPSK", [candidate(4, "S", "UNIMOD:21", True, 0.001)])])
+    err = run_sites(tmp_path, [a], fails=True)
+    assert "run r9 is not in the plan" in err
