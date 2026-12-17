@@ -104,4 +104,43 @@ nextflow_function {
             ]
         }
     }
+
+    test("reads one SDRF as a cohort of one project") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/PXD000001.sdrf.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result[0] == ['PXD000001']
+            assert function.result[1][0].endsWith('/tests/data/PXD000001.sdrf.tsv')
+        }
+    }
+
+    test("reads a cohort TSV, relative SDRFs from its folder") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/cohort.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result[0] == ['PXD1', 'PXD2']
+            assert function.result[1][0].endsWith('/tests/data/PXD000001.sdrf.tsv')
+            assert function.result[1][1] == '/abs/b.sdrf.tsv'
+        }
+    }
 }

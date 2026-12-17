@@ -13,12 +13,14 @@ nextflow_process {
         when {
             process {
                 """
-                input[0] = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
-                input[1] = '/data/raw'
-                input[2] = '/db/human.fasta'
-                input[3] = file('NO_FILE')
-                input[4] = 'demo'
-                input[5] = '/cache/index'
+                def sdrf = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
+                input[0] = sdrf
+                input[1] = [['PXD000001'], [sdrf]]
+                input[2] = '/data/raw'
+                input[3] = file("\${projectDir}/tests/data/test.fasta")
+                input[4] = file('NO_FILE')
+                input[5] = 'demo'
+                input[6] = '/cache/index'
                 """
             }
         }
@@ -26,6 +28,9 @@ nextflow_process {
         then {
             assert process.success
             assert path(process.out.config[0]).fileName.toString() == 'cohort.yaml'
+            def dir = path(process.out.config[0]).parent
+            assert dir.resolve('sdrf/PXD000001.sdrf.tsv').toFile().exists()
+            assert dir.resolve('.command.sh').text.contains("mv 'sdrf_in")
         }
     }
 }
