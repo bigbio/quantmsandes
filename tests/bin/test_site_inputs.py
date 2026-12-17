@@ -13,26 +13,31 @@ _spec = importlib.util.spec_from_file_location("site_inputs", SCRIPT)
 site_inputs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(site_inputs)
 
-HEADER = "PSMId\tfilename\tscore\tq-value\tposterior_error_prob\tpeptide\tproteinIds\n"
-
-TMTPRO = site_inputs.search_mods([
-    "--fixed-mods", "Carbamidomethyl (C), TMTpro (K), TMTpro (N-term)",
-    "--variable-mods", "Oxidation (M), GlyGly (K)",
-])
-PHOSPHO = site_inputs.search_mods([
-    "--fixed-mods", "Carbamidomethyl (C)",
-    "--variable-mods", "Oxidation (M), Phospho (STY), Acetyl (Protein N-term), Deamidated (NQ)",
-])
+HEADER = "PSMId\tfilename\tcharge\tscore\tq-value\tposterior_error_prob\tpeptide\tproteinIds\n"
 
 
-def psm(run, scan, charge, q, pep, *proteins, pep_value=0.001):
-    return "\t".join([f"{run}/scan={scan}_{scan}_{charge}", run, "1.5", str(q), str(pep_value), pep, *proteins]) + "\n"
+def mods(fixed, variable):
+    return {"fixed": fixed, "variable": variable}
+
+
+TMTPRO = site_inputs.search_mods(mods(["Carbamidomethyl (C)", "TMTpro (K)", "TMTpro (N-term)"],
+                                      ["Oxidation (M)", "GlyGly (K)"]))
+PHOSPHO = site_inputs.search_mods(mods(["Carbamidomethyl (C)"],
+                                       ["Oxidation (M)", "Phospho (STY)", "Acetyl (Protein N-term)",
+                                        "Deamidated (NQ)"]))
+
+
+def psm(run, scan, charge, q, pep, *proteins, pep_value=0.001, row=None):
+    """A PSM row whose PSMId is a Thermo andes SpecId: rank 1, `_<row>` when `row` is given."""
+    spec_id = f"{run}/controllerType=0 controllerNumber=1 scan={scan}_{scan}_1" + (f"_{row}" if row is not None else "")
+    return "\t".join([spec_id, run, str(charge), "1.5", str(q), str(pep_value), pep, *proteins]) + "\n"
 
 
 def plan_file(tmp_path, runs):
+    """A plan whose runs carry `mods` and no modification flags in their args."""
     plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({"runs": [{"run": r, "group": "g", "args": ["--enzyme", "trypsin", *args]}
-                                         for r, args in runs.items()], "units": []}))
+    plan.write_text(json.dumps({"runs": [{"run": r, "group": "g", "args": ["--enzyme", "trypsin"], "mods": m}
+                                         for r, m in runs.items()], "units": []}))
     return plan
 
 
@@ -82,10 +87,10 @@ def test_fixed_modification_must_be_in_the_sum():
 
 
 def test_ambiguous_delta_is_an_error():
-    mods = site_inputs.search_mods(["--variable-mods", "Acetyl (K), Acetyl (N-term)"])
+    acetyl = site_inputs.search_mods(mods([], ["Acetyl (K)", "Acetyl (N-term)"]))
     with pytest.raises(ValueError, match=r"ambiguous.*\+42\.01057.*r1/scan=5_5_2"):
-        site_inputs.to_proforma("R.K+42.01057PEPR.A", "r1/scan=5_5_2", mods)
-    assert site_inputs.to_proforma("R.PK+42.01057EPR.A", "id", mods)[0] == "PK[UNIMOD:1]EPR"
+        site_inputs.to_proforma("R.K+42.01057PEPR.A", "r1/scan=5_5_2", acetyl)
+    assert site_inputs.to_proforma("R.PK+42.01057EPR.A", "id", acetyl)[0] == "PK[UNIMOD:1]EPR"
 
 
 def test_unknown_delta_names_delta_psm_and_modifications():
@@ -95,14 +100,51 @@ def test_unknown_delta_names_delta_psm_and_modifications():
 
 def test_unknown_modification_name_is_an_error():
     with pytest.raises(ValueError, match="Methyl \\(K\\)"):
-        site_inputs.search_mods(["--variable-mods", "Oxidation (M), Methyl (K)"])
+        site_inputs.search_mods(mods([], ["Oxidation (M)", "Methyl (K)"]))
 
 
-def test_scan_and_charge_from_psm_id():
-    assert site_inputs.scan_and_charge("PDC000749.C3L-07111_5136/scan=81433_81433_3") == (81433, 3)
-    assert site_inputs.scan_and_charge("run/controllerType=0 controllerNumber=1 scan=12_12_2") == (12, 2)
-    with pytest.raises(ValueError, match="no scan"):
-        site_inputs.scan_and_charge("run/index=4_4_2")
+def test_plan_run_without_mods_is_an_error():
+    with pytest.raises(ValueError, match="r1 has no `mods`"):
+        site_inputs.run_mods({"run": "r1", "args": ["--variable-mods", "Phospho (STY)"]})
+
+
+def test_bare_residue_with_a_fixed_modification_is_an_error():
+    with pytest.raises(ValueError, match=r"C at position 3.*r1/scan=5_5_1.*Carbamidomethyl \(C\)"):
+        site_inputs.to_proforma("K.AEC+57.02146CK.A".replace("C+57.02146C", "CC+57.02146"), "r1/scan=5_5_1",
+                                PHOSPHO)
+    with pytest.raises(ValueError, match=r"L at position 1.*TMTpro \(N-term\)"):
+        site_inputs.to_proforma("K.LPEK+304.20715.A", "id", TMTPRO)
+    protein_nterm = site_inputs.search_mods(mods(["Acetyl (Protein N-term)"], []))
+    assert site_inputs.to_proforma("K.LPEK.A", "id", protein_nterm)[0] == "LPEK", \
+        "a fixed protein N-terminal modification is absent from peptides inside the protein"
+
+
+def test_scan_of_real_andes_spec_ids():
+    run = "PDC000749.C3L-07111_5136"
+    thermo = f"{run}/controllerType=0 controllerNumber=1 scan=81433"
+    assert site_inputs.scan_of(f"{thermo}_81433_1", run) == 81433
+    assert site_inputs.scan_of(f"{thermo}_81433_2_1", run) == 81433
+    assert site_inputs.scan_of(f"{run}/scan=1_1_1_0", run) == 1
+    assert site_inputs.scan_of(f"{run}/scan=1_1_1", run) == 1
+    assert site_inputs.scan_of("r/Spectrum 12_12_1_3", "r") == 12, "a title without scan= and without _"
+    with pytest.raises(ValueError, match="does not start with its run"):
+        site_inputs.scan_of(f"{thermo}_81433_1", "other")
+    with pytest.raises(ValueError, match="disagrees"):
+        site_inputs.scan_of(f"{run}/scan=7_8_1", run)
+    with pytest.raises(ValueError, match="cannot tell"):
+        site_inputs.scan_of("r/a_b_5_10_1", "r")
+
+
+def test_charge_comes_from_the_charge_column(tmp_path):
+    psms = tmp_path / "g.target.psms.txt"
+    psms.write_text(HEADER + psm("r1", 10, 3, 0.001, "K.PEPSK.A", "sp|P1|A", row=0))
+    assert [p["charge"] for _, p in site_inputs.read_psms(psms)] == [3]
+    psms.write_text(HEADER + psm("r1", 10, 0, 0.001, "K.PEPSK.A", "sp|P1|A"))
+    with pytest.raises(ValueError, match=r"g.target.psms.txt: line 2: charge '0'"):
+        list(site_inputs.read_psms(psms))
+    psms.write_text(HEADER.replace("charge\t", "") + "r1/scan=1_1_1\tr1\t1.5\t0.001\t0.001\tK.PEPSK.A\tsp|P1|A\n")
+    with pytest.raises(ValueError, match="missing column.*charge"):
+        list(site_inputs.read_psms(psms))
 
 
 def run_script(tmp_path, psms, plan, ptm, residues, runs):
@@ -113,14 +155,14 @@ def run_script(tmp_path, psms, plan, ptm, residues, runs):
 
 
 def test_writes_one_table_per_run_with_ptm_psms(tmp_path):
-    args = ["--fixed-mods", "Carbamidomethyl (C)", "--variable-mods", "Phospho (STY)"]
-    plan = plan_file(tmp_path, {"P1.r1": args, "P1.r2": args, "P1.r3": args})
+    m = mods(["Carbamidomethyl (C)"], ["Phospho (STY)"])
+    plan = plan_file(tmp_path, {"P1.r1": m, "P1.r2": m, "P1.r3": m})
     psms = tmp_path / "g.target.psms.txt"
     psms.write_text(HEADER
                     + psm("P1.r1", 10, 2, 0.001, "K.PEPS+79.96633K.A", "sp|P1|A", "sp|P2|B")
                     + psm("P1.r1", 11, 3, 0.001, "K.PEPSK.A", "sp|P1|A")
                     + psm("P1.r1", 12, 2, 0.02, "K.PEPS+79.96633K.A", "sp|P1|A")
-                    + psm("P1.r2", 7, 2, 0.005, "K.AT+79.96633C+57.02146K.A", "sp|P3|C")
+                    + psm("P1.r2", 7, 2, 0.005, "K.AT+79.96633C+57.02146K.A", "sp|P3|C", row=0)
                     + psm("P1.r3", 8, 2, 0.005, "K.AT+79.96633CK.A", "sp|P3|C"))
     out = run_script(tmp_path, psms, plan, "UNIMOD:21", "STY", ["P1.r1", "P1.r2"])
     assert sorted(p.name for p in out.iterdir()) == ["P1.r1.psm.parquet", "P1.r2.psm.parquet"]
@@ -139,10 +181,11 @@ def test_writes_one_table_per_run_with_ptm_psms(tmp_path):
     r2 = pq.read_table(out / "P1.r2.psm.parquet").to_pylist()
     assert [r["peptidoform"] for r in r2] == ["AT[UNIMOD:21]C[UNIMOD:4]K"]
     assert r2[0]["feature_id"] == 3
+    assert r2[0]["scan"] == [7], "the scan of a multi-row SpecId"
 
 
 def test_acetyl_k_ignores_n_terminal_and_other_residue_acetyl(tmp_path):
-    plan = plan_file(tmp_path, {"r1": ["--variable-mods", "Acetyl (Protein N-term), Acetyl (K), Acetyl (S)"]})
+    plan = plan_file(tmp_path, {"r1": mods([], ["Acetyl (Protein N-term)", "Acetyl (K)", "Acetyl (S)"])})
     psms = tmp_path / "g.target.psms.txt"
     psms.write_text(HEADER
                     + psm("r1", 1, 2, 0.001, "-.M+42.01057ASK.A", "sp|P1|A")
@@ -154,22 +197,21 @@ def test_acetyl_k_ignores_n_terminal_and_other_residue_acetyl(tmp_path):
 
 
 def test_run_without_ptm_psms_gets_no_table(tmp_path):
-    plan = plan_file(tmp_path, {"r1": ["--variable-mods", "Phospho (STY)"]})
+    plan = plan_file(tmp_path, {"r1": mods([], ["Phospho (STY)"])})
     psms = tmp_path / "g.target.psms.txt"
     psms.write_text(HEADER + psm("r1", 10, 2, 0.001, "K.PEPSK.A", "sp|P1|A"))
     out = run_script(tmp_path, psms, plan, "UNIMOD:21", "STY", ["r1"])
     assert list(out.iterdir()) == []
 
 
-PILOT_ARGS = ["--fixed-mods", "Carbamidomethyl (C), TMTpro (N-term)",
-              "--variable-mods", "Oxidation (M), TMTpro (K), GG (K)"]
+PILOT_MODS = mods(["Carbamidomethyl (C)", "TMTpro (N-term)"], ["Oxidation (M)", "TMTpro (K)", "GG (K)"])
 
 
 def test_pilot_gg_peptide_converts_and_is_selected(tmp_path):
-    mods = site_inputs.search_mods(PILOT_ARGS)
-    assert site_inputs.to_proforma("K.L+304.20715HEEELQELQAQLQEQHVQLDVDVSK+114.04293PDLTAALR.D", "id", mods)[0] == (
+    pilot = site_inputs.search_mods(PILOT_MODS)
+    assert site_inputs.to_proforma("K.L+304.20715HEEELQELQAQLQEQHVQLDVDVSK+114.04293PDLTAALR.D", "id", pilot)[0] == (
         "[UNIMOD:2016]-LHEEELQELQAQLQEQHVQLDVDVSK[UNIMOD:121]PDLTAALR")
-    plan = plan_file(tmp_path, {"PDC1.s1": PILOT_ARGS})
+    plan = plan_file(tmp_path, {"PDC1.s1": PILOT_MODS})
     psms = tmp_path / "g.target.psms.txt"
     psms.write_text(HEADER
                     + psm("PDC1.s1", 81433, 4, 0.001, "K.L+304.20715HEEELQELQAQLQEQHVQLDVDVSK+114.04293PDLTAALR.D", "sp|X|Y")
@@ -181,6 +223,6 @@ def test_pilot_gg_peptide_converts_and_is_selected(tmp_path):
 
 
 def test_tmt10plex_name_resolves_to_tmt6plex_mass():
-    mods = site_inputs.search_mods(["--fixed-mods", "TMT10plex (K), TMT10plex (N-term)"])
-    assert site_inputs.to_proforma("R.A+229.16293PEK+229.16293.L", "id", mods)[0] == (
+    tmt10 = site_inputs.search_mods(mods(["TMT10plex (K)", "TMT10plex (N-term)"], []))
+    assert site_inputs.to_proforma("R.A+229.16293PEK+229.16293.L", "id", tmt10)[0] == (
         "[UNIMOD:737]-APEK[UNIMOD:737]")
