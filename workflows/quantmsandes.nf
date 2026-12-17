@@ -47,9 +47,13 @@ workflow QUANTMSANDES {
         params.andes_index_cache_dir,
     )
     COHORT_PLAN(COHORT_CONFIG.out.config)
-    def ch_units = COHORT_PLAN.out.plan.flatMap { plan -> Plan.units(plan) }
-    COHORT(ch_units, COHORT_CONFIG.out.config.first(), COHORT_PLAN.out.plan.first())
-    LOCALIZE(COHORT.out.outputs, COHORT_PLAN.out.plan.first(), channel.value(file(params.database, checkIfExists: true)))
+    def ch_plan = COHORT_PLAN.out.plan.map { plan ->
+        Plan.checkGroups(plan)
+        plan
+    }
+    def ch_units = ch_plan.flatMap { plan -> Plan.units(plan) }
+    COHORT(ch_units, COHORT_CONFIG.out.config.first(), ch_plan.first())
+    LOCALIZE(COHORT.out.outputs, ch_plan.first(), channel.value(file(params.database, checkIfExists: true)))
     def ch_multiqc_files = channel.empty()
 
     //

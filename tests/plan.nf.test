@@ -42,6 +42,46 @@ nextflow_function {
         }
     }
 
+    test("accepts a plan whose groups all have a finalize unit") {
+
+        function "checkGroups"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-tmt-lfq.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == true
+        }
+    }
+
+    test("refuses a dda or xl group, naming it and its kind") {
+
+        function "checkGroups"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-dda-xl.json"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            def out = function.stdout.toString()
+            assert out.contains("dda (kind dda)")
+            assert out.contains("xl (kind xl)")
+            assert out.contains("supports LFQ and TMT groups")
+            assert !out.contains("tmt (kind")
+        }
+    }
+
     test("reads the id, group and raw file of each run") {
 
         function "planRuns"

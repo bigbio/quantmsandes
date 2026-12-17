@@ -20,6 +20,7 @@ Cohort mode requires an andes build with `andes cohort` (`plan`, `search`, `stag
 | DDA label-free (LFQ) with match-between-runs, DDA TMT | DIA (use quantmsdiann) |
 | One SDRF or a list of SDRFs (a cohort) | MSstats export |
 | Site localization of phospho (STY), acetyl (K) and GG (K) | Peptide and protein quantities for analysis: run mokume on the QPX feature files |
+|  | Groups without QPX tables: identification-only DDA (`quant: {lfq: false}`) and crosslinking; the pipeline stops at planning and names them |
 
 ## 3. Task graph
 
