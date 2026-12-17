@@ -54,6 +54,11 @@ nextflow run bigbio/quantmsandes -profile singularity \
 Site localization needs `--onsite_container` and `--trfp_container`. The `slurm` profile
 (SLURM with Singularity) shows the settings for a shared-filesystem cluster.
 
+Cohort mode needs a filesystem that every task can read: the spectrum files and the cohort
+config are staged into each task, but andes reads the protein database, the SDRFs (for TMT
+groups) and `--andes_index_cache_dir` by their absolute paths. Executors without a shared
+filesystem (for example cloud batch) are not supported yet.
+
 This will launch the pipeline with the chosen configuration profile. See below for more information about profiles.
 
 Note that the pipeline will create the following files in your working directory:
