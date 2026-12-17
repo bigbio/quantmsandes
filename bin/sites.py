@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Count the localized sites of one PTM in a group from its onsite PSM tables.
 
-A PSM counts when its LucXor local FLR (the largest `onsite_lucxor_local_flr` over its candidates
-of the PTM) is at most 0.01; its sites are the candidates of the PTM with `assigned` true on one
-of the PTM's residues. The
+A PSM counts when it is localized: either its LucXor local FLR (the largest
+`onsite_lucxor_local_flr` over its candidates of the PTM) is at most 0.01, or it carries no local
+FLR and is unambiguous. onsite writes no FLR when the PTM sites can only be on the positions the
+PSM has, so a PSM without FLR counts only when every candidate of the PTM on the PTM's residues is
+`assigned` (no unassigned alternative position); with an unassigned alternative it is skipped. Its
+sites are the candidates of the PTM with `assigned` true on one of the PTM's residues. The
 proteins of a PSM come from the group's PSM file (row `feature_id`, see site_inputs.py); a site's
 protein position is the first exact match of the peptide in the FASTA protein plus its position in
 the peptide. Writes one row per (protein, residue, position) with the number of PSMs and of
@@ -63,6 +66,12 @@ def on_residues(aa, residues):
     return isinstance(aa, str) and len(aa) == 1 and aa in residues
 
 
+def unambiguous(candidates, ptm, residues):
+    """Whether every candidate of the PTM on the PTM's residues is assigned, and there is one."""
+    own = [c for c in candidates if c["accession"] == ptm and on_residues(c["amino_acid"], residues)]
+    return bool(own) and all(c["assigned"] for c in own)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--onsite", nargs="*", default=[], help="onsite output PSM tables of the group")
@@ -90,7 +99,10 @@ def main():
         for r in table.select(cols).to_pylist():
             candidates = r["modification_candidates"] or []
             flr = local_flr(candidates, args.ptm)
-            if flr is None or flr > FLR_MAX:
+            if flr is None:
+                if not unambiguous(candidates, args.ptm, args.residues):
+                    continue
+            elif flr > FLR_MAX:
                 continue
             if r["run_file_name"] not in project:
                 sys.exit(f"sites.py: {path}: run {r['run_file_name']} is not in the plan {args.plan}")

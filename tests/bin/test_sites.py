@@ -111,3 +111,24 @@ def test_a_run_missing_from_the_plan_is_an_error(tmp_path):
     onsite_table(a, [row(0, "r9", "PEPSK", [candidate(4, "S", "UNIMOD:21", True, 0.001)])])
     err = run_sites(tmp_path, [a], fails=True)
     assert "run r9 is not in the plan" in err
+
+
+def no_flr(position, aa, accession, assigned):
+    c = candidate(position, aa, accession, assigned, None)
+    c["scores"] = []
+    return c
+
+
+def test_unambiguous_psm_without_flr_is_counted(tmp_path):
+    a = tmp_path / "r1.UNIMOD_21.psm.parquet"
+    onsite_table(a, [row(0, "r1", "PEPSK", [no_flr(4, "S", "UNIMOD:21", True)])])
+    got = run_sites(tmp_path, [a])
+    assert [(g["protein"], g["residue"], g["position"], g["psms"]) for g in got] == [
+        ("sp|P1|A", "S", "8", "1"), ("sp|P2|B", "S", "6", "1")]
+
+
+def test_psm_without_flr_and_an_unassigned_alternative_is_not_counted(tmp_path):
+    a = tmp_path / "r1.UNIMOD_21.psm.parquet"
+    onsite_table(a, [row(0, "r1", "PEPSK", [no_flr(4, "S", "UNIMOD:21", True),
+                                            no_flr(1, "P", "UNIMOD:21", False)])])
+    assert run_sites(tmp_path, [a], residues="SP") == []
