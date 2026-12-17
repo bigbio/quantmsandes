@@ -51,7 +51,7 @@ nextflow run bigbio/quantmsandes -profile singularity \
     --outdir <OUTDIR>
 ```
 
-Site localization needs `--onsite_container` and `--trfp_container`. The `codon` profile
+Site localization needs `--onsite_container` and `--trfp_container`. The `slurm` profile
 (SLURM with Singularity) shows the settings for a shared-filesystem cluster.
 
 This will launch the pipeline with the chosen configuration profile. See below for more information about profiles.
