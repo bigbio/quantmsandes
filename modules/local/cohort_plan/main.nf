@@ -25,7 +25,8 @@ process COHORT_PLAN {
     ]
     def runs = [
         [run: 'stub', project: 'stub', file: "${params.root_folder}/stub.raw".toString(), stage_as: 'stub.raw', kind: 'lfq', group: 'lfq',
-         args: ['--fixed-mods', 'Carbamidomethyl (C)', '--variable-mods', 'Oxidation (M), Phospho (STY)', '--lfq']],
+         args: ['--fixed-mods', 'Carbamidomethyl (C)', '--variable-mods', 'Oxidation (M), Phospho (STY)', '--lfq'],
+         mods: [fixed: ['Carbamidomethyl (C)'], variable: ['Oxidation (M)', 'Phospho (STY)']]],
     ]
     def groups = [[name: 'lfq', kind: 'lfq', dir: 'groups/lfq']]
     """

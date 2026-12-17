@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """List the downstream steps of an andes cohort plan: onsite localization per group and site PTM.
 
-A site PTM is recognised by its Unimod accession (names resolved through unimod.py) in the
-value after `--variable-mods` in a run's args (a ", "-joined list of modification names). Each entry holds the runs of one group whose own
-args carry the PTM; TMT groups are marked `label_swap`.
+A site PTM is recognised by its Unimod accession (names resolved through unimod.py) among
+a run's variable modifications, the `mods.variable` labels andes records in the plan (from
+the SDRF, an override or the config). Each entry holds the runs of one group that search the
+PTM; TMT groups are marked `label_swap`. A run's `args` are never read.
 """
 
 import argparse
@@ -19,14 +20,13 @@ SITE_PTMS = [
 ]
 
 
-def variable_mods(args):
-    """The modification names after `--variable-mods`, or none."""
-    if "--variable-mods" not in args:
-        return []
-    i = args.index("--variable-mods")
-    if i + 1 >= len(args):
-        sys.exit("downstream.py: --variable-mods without a value in a plan run")
-    return [m.strip() for m in args[i + 1].split(",") if m.strip()]
+def variable_mods(run):
+    """The variable modification labels of a plan run (`mods.variable`)."""
+    mods = run.get("mods")
+    if not isinstance(mods, dict) or not isinstance(mods.get("variable"), list):
+        sys.exit(f"downstream.py: run {run.get('run')} has no `mods.variable` list in the plan; "
+                 "write the plan with an andes that records it")
+    return mods["variable"]
 
 
 def site_ptms(mods):
@@ -47,7 +47,7 @@ def onsite_entries(plan):
     kinds = {g["name"]: g.get("kind") for g in plan.get("groups", [])}
     entries = {}
     for run in plan.get("runs", []):
-        for accession, residues in site_ptms(variable_mods(run.get("args", []))):
+        for accession, residues in site_ptms(variable_mods(run)):
             key = (run["group"], accession)
             entry = entries.setdefault(key, {
                 "group": run["group"],

@@ -7,11 +7,13 @@ SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "downstream.py"
 
 
 def run_entry(run, group, mods, project="PXD1"):
-    args = ["--enzyme", "trypsin", "--fixed-mods", "Carbamidomethyl (C)"]
-    if mods is not None:
-        args += ["--variable-mods", mods]
-    args += ["--index-cache-dir", "index"]
-    return {"run": run, "project": project, "file": f"/raw/{run}.raw", "group": group, "args": args}
+    """A plan run whose variable modifications are `mods` (", "-separated labels, or None for
+    none), recorded in `mods` only: its args carry no modification flag, as when the config
+    sets them."""
+    variable = [m.strip() for m in mods.split(",")] if mods is not None else []
+    args = ["--enzyme", "trypsin", "--index-cache-dir", "index"]
+    return {"run": run, "project": project, "file": f"/raw/{run}.raw", "group": group, "args": args,
+            "mods": {"fixed": ["Carbamidomethyl (C)"], "variable": variable}}
 
 
 def downstream(tmp_path, runs, groups):
@@ -83,3 +85,15 @@ def test_phospho_aliases_and_case(tmp_path):
     got = downstream(tmp_path, runs, [{"name": "lfq", "kind": "lfq"}])
     assert got == {"onsite": [{"group": "lfq", "ptm": "UNIMOD:21", "residues": "STY",
                                "runs": ["p1", "p2"], "label_swap": False}]}
+
+
+def test_a_run_without_mods_is_an_error(tmp_path):
+    run = run_entry("p1", "lfq", "Phospho (STY)")
+    del run["mods"]
+    run["args"] += ["--variable-mods", "Phospho (STY)"]
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"runs": [run], "groups": [{"name": "lfq", "kind": "lfq"}], "units": []}))
+    done = subprocess.run([sys.executable, str(SCRIPT), "--plan", str(plan), "--out", str(tmp_path / "d.json")],
+                          capture_output=True, text=True)
+    assert done.returncode != 0
+    assert "run p1 has no `mods.variable`" in done.stderr

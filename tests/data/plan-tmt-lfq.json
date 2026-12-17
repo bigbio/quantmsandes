@@ -223,7 +223,16 @@
     "Carbamidomethyl (C)",
     "--variable-mods",
     "Oxidation (M), Phospho (STY)"
-   ]
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": [
+     "Oxidation (M)",
+     "Phospho (STY)"
+    ]
+   }
   },
   {
    "run": "t2",
@@ -238,7 +247,15 @@
     "Carbamidomethyl (C)",
     "--variable-mods",
     "Oxidation (M)"
-   ]
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": [
+     "Oxidation (M)"
+    ]
+   }
   },
   {
    "run": "l1",
@@ -253,7 +270,17 @@
     "Carbamidomethyl (C)",
     "--variable-mods",
     "Oxidation (M), Phospho (STY), GlyGly (K)"
-   ]
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": [
+     "Oxidation (M)",
+     "Phospho (STY)",
+     "GlyGly (K)"
+    ]
+   }
   },
   {
    "run": "l2",
@@ -266,7 +293,13 @@
    "args": [
     "--fixed-mods",
     "Carbamidomethyl (C)"
-   ]
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": []
+   }
   }
  ],
  "groups": [
