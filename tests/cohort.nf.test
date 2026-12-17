@@ -20,6 +20,9 @@ nextflow_workflow {
                 input[0] = channel.fromList(Plan.units(file("\${projectDir}/tests/data/plan-tmt-lfq.json")))
                 input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
                 input[2] = channel.value(file("\${projectDir}/tests/data/plan-tmt-lfq.json"))
+                input[3] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                def sdrf = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
+                input[4] = channel.value([['PXD1', 'PXD2'], [sdrf, sdrf]])
                 """
             }
         }
@@ -104,6 +107,26 @@ nextflow_workflow {
             def staged = new File(searchDir, 'spectrum/t1.raw').toPath()
             assert java.nio.file.Files.isSymbolicLink(staged)
             assert java.nio.file.Files.readSymbolicLink(staged).toString() == '/data/raw/t1.raw'
+            def taskDir = { String id ->
+                new File("${launchDir}/work/${tasks[id].hash.tokenize('/')[0]}")
+                    .listFiles()
+                    .find { d -> d.name.startsWith(tasks[id].hash.tokenize('/')[1]) }
+            }
+            ['search:t1', 'search:l2'].each { id ->
+                def dir = taskDir(id)
+                assert java.nio.file.Files.isSymbolicLink(new File(dir, 'test.fasta').toPath())
+                assert new File(dir, 'andes.command').text.contains("--database 'test.fasta'")
+            }
+            tasks.keySet().findAll { id -> !id.startsWith('search:') }.each { id ->
+                def dir = taskDir(id)
+                def command = new File(dir, 'andes.command').text
+                assert command.contains("--database 'test.fasta'") : id
+                ['PXD1', 'PXD2'].each { p ->
+                    assert command.contains("--sdrf '${p}=sdrf/${p}.sdrf.tsv'") : id
+                    assert new File(dir, "sdrf/${p}.sdrf.tsv").exists() : id
+                }
+                assert !dir.listFiles().any { f -> f.name.startsWith('sdrf_in') } : id
+            }
             def marker = new File(workDir, '.done/extract:lfq:l1')
             assert marker.delete()
 

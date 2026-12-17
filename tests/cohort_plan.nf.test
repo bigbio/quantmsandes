@@ -14,6 +14,8 @@ nextflow_process {
             process {
                 """
                 input[0] = file("\${projectDir}/tests/data/cohort.yaml")
+                def sdrf = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
+                input[1] = [['PXD1', 'PXD2'], [sdrf, sdrf]]
                 """
             }
         }
@@ -24,6 +26,13 @@ nextflow_process {
             def units = path(process.out.plan[0]).json.units
             assert units.collect { u -> u.id } == ['search:stub', 'rescore:lfq', 'library:lfq', 'extract:lfq:stub', 'lfq-finalize:lfq']
             assert units.every { u -> u.outputs[-1] == ".done/${u.id}" }
+            def dir = path(process.out.plan[0]).parent
+            ['PXD1', 'PXD2'].each { p ->
+                def staged = dir.resolve("sdrf/${p}.sdrf.tsv")
+                assert staged.toFile().exists()
+                assert !java.nio.file.Files.isSymbolicLink(staged) : 'planning reads its own copies'
+            }
+            assert !java.nio.file.Files.isSymbolicLink(dir.resolve('cohort.yaml'))
         }
     }
 }

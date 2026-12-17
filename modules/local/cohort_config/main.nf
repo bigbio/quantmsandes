@@ -9,8 +9,9 @@ process COHORT_CONFIG {
 
     input:
     path input
+    tuple val(sdrf_projects), path(sdrfs, stageAs: 'sdrf_in*/*')
     val root_folder
-    val database
+    path database
     path andes_config
     val name
     val index_cache_dir
@@ -20,9 +21,12 @@ process COHORT_CONFIG {
 
     script:
     def config_arg = andes_config.name != 'NO_FILE' ? "--andes-config ${andes_config}" : ''
+    def place = Sdrfs.place(sdrf_projects, sdrfs)
     """
+    ${place}
     cohort_config.py \\
         --input ${input} \\
+        --sdrf-dir sdrf \\
         --root-folder '${root_folder}' \\
         --database '${database}' \\
         ${config_arg} \\
@@ -32,7 +36,9 @@ process COHORT_CONFIG {
     """
 
     stub:
+    def place = Sdrfs.place(sdrf_projects, sdrfs)
     """
+    ${place}
     touch cohort.yaml
     """
 }
