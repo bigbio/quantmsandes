@@ -9,7 +9,7 @@ process ANDES_SEARCH {
     maxRetries 2
 
     input:
-    tuple val(unit), path(cohort_yaml), path(plan_json)
+    tuple val(unit), path(spectrum, stageAs: 'spectrum/*'), path(cohort_yaml), path(plan_json)
 
     output:
     tuple val(unit), path({ unit.outputs }, glob: false), emit: outputs
@@ -18,6 +18,8 @@ process ANDES_SEARCH {
     """
     andes cohort search \\
         --plan ${plan_json} \\
+        --config ${cohort_yaml} \\
+        --spectrum '${spectrum}' \\
         --run '${unit.run}' \\
         --root . \\
         --threads ${task.cpus}

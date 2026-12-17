@@ -20,6 +20,7 @@ process ANDES_STAGE {
     ${place}
     andes cohort stage \\
         --plan ${plan_json} \\
+        --config ${cohort_yaml} \\
         --unit '${unit.id}' \\
         --root . \\
         --threads ${task.cpus} \\

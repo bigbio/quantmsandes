@@ -19,23 +19,29 @@ workflow COHORT {
 
     main:
     def ch_info = units.toList().flatMap { all -> rank(all) }
+    //
+    // Each run's spectrum file by run id; a search stages its run's file as a task input.
+    //
+    def ch_spectra = plan_json.map { plan -> Plan.runs(plan).collectEntries { r -> [(r.run): r.file] } }
 
     //
     // The first search of each group runs alone: it writes the group's index cache, which
     // the group's other searches then read.
     //
     ANDES_SEARCH_FIRST(
-        ch_info.filter { i -> i.depth == 0 && i.first }
-            .map { i -> i.unit }
+        withSpectrum(ch_info.filter { i -> i.depth == 0 && i.first }.map { i -> i.unit }, ch_spectra)
             .combine(cohort_yaml)
             .combine(plan_json)
     )
     def ch_warm = ANDES_SEARCH_FIRST.out.outputs.map { unit, _files -> [unit.group] }
     ANDES_SEARCH_REST(
-        ch_info.filter { i -> i.depth == 0 && !i.first }
-            .map { i -> [i.unit.group, i.unit] }
-            .combine(ch_warm, by: 0)
-            .map { _group, unit -> unit }
+        withSpectrum(
+            ch_info.filter { i -> i.depth == 0 && !i.first }
+                .map { i -> [i.unit.group, i.unit] }
+                .combine(ch_warm, by: 0)
+                .map { _group, unit -> unit },
+            ch_spectra
+        )
             .combine(cohort_yaml)
             .combine(plan_json)
     )
@@ -52,6 +58,16 @@ workflow COHORT {
 
     emit:
     outputs = ch_outputs // channel: [ unit, [ outputs ] ] of every finished unit
+}
+
+/** Each search unit with its run's spectrum file, from the run id -> file map `spectra`. */
+def withSpectrum(searches, spectra) {
+    return searches.combine(spectra).map { unit, files ->
+        if (!files.containsKey(unit.run)) {
+            error("Plan unit ${unit.id} searches run ${unit.run}, which the plan's runs lack")
+        }
+        [unit, file(files[unit.run])]
+    }
 }
 
 /** The deepest chain of group units after a search: rescore, library, extract, finalize. */

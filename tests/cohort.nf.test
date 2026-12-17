@@ -98,6 +98,12 @@ nextflow_workflow {
                 .find { d -> d.name.startsWith(tasks['lfq-finalize:lfq'].hash.tokenize('/')[1]) }
             assert new File(finalizeDir, 'groups/lfq/quant/l2.ms1.parquet').exists()
             assert new File(finalizeDir, 'runs/l1/l1.pin').exists()
+            def searchDir = new File("${launchDir}/work/${tasks['search:t1'].hash.tokenize('/')[0]}")
+                .listFiles()
+                .find { d -> d.name.startsWith(tasks['search:t1'].hash.tokenize('/')[1]) }
+            def staged = new File(searchDir, 'spectrum/t1.raw').toPath()
+            assert java.nio.file.Files.isSymbolicLink(staged)
+            assert java.nio.file.Files.readSymbolicLink(staged).toString() == '/data/raw/t1.raw'
             def marker = new File(workDir, '.done/extract:lfq:l1')
             assert marker.delete()
 
