@@ -53,6 +53,17 @@ def read_sdrfs(input_path):
     return entries
 
 
+def staged_sdrfs(entries, sdrf_dir):
+    """The entries with each SDRF at <sdrf_dir>/<project>.sdrf.tsv, where the task staged it."""
+    out = []
+    for e in entries:
+        staged = Path(sdrf_dir) / f"{e['project']}.sdrf.tsv"
+        if not staged.is_file():
+            sys.exit(f"{staged}: the SDRF of project {e['project']} was not staged")
+        out.append({"project": e["project"], "sdrf": str(staged)})
+    return out
+
+
 def merge(base, over):
     """Deep-merge mappings; values in `over` win."""
     out = dict(base)
@@ -79,6 +90,8 @@ def build(args):
         "index_cache_dir": args.index_cache_dir,
         "sdrfs": read_sdrfs(args.input),
     }
+    if args.sdrf_dir:
+        cohort_params["sdrfs"] = staged_sdrfs(cohort_params["sdrfs"], args.sdrf_dir)
     params = {"io": {"database": args.database}, "cohort": cohort_params}
     cfg = merge(user, params)
     cohort = cfg["cohort"]
@@ -96,6 +109,11 @@ def main(argv=None):
     ap.add_argument("--andes-config")
     ap.add_argument("--name", required=True)
     ap.add_argument("--index-cache-dir", required=True)
+    ap.add_argument(
+        "--sdrf-dir",
+        help="folder holding each project's SDRF as <project>.sdrf.tsv; the config names "
+        "them there, relative to its own folder when the folder is relative",
+    )
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     with open(args.out, "w") as fh:
