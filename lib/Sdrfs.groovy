@@ -11,7 +11,9 @@ class Sdrfs {
     /** [projects, files] of `input`, in input order. */
     static List read(Path input) {
         if (isSdrf(input)) {
-            return [[project(input)], [input]]
+            def name = project(input)
+            check(input, [name])
+            return [[name], [input]]
         }
         def projects = []
         def files = []
@@ -34,7 +36,24 @@ class Sdrfs {
         if (!projects) {
             throw new IllegalArgumentException("${input}: no projects listed")
         }
+        check(input, projects)
         return [projects, files]
+    }
+
+    /**
+     * Fails, naming them, on project names that cannot name a staged SDRF or a
+     * PROJECT=SDRF flag (empty, or holding `'`, `/` or `=`) and on projects listed twice.
+     */
+    static void check(Path input, List projects) {
+        def bad = projects.findAll { p -> !p || p =~ /['\/=]/ }
+        if (bad) {
+            throw new IllegalArgumentException(
+                "${input}: project names may not be empty or contain ', / or =: ${bad.collect { p -> "'${p}'" }.join(', ')}")
+        }
+        def twice = projects.countBy { p -> p }.findAll { _p, n -> n > 1 }.keySet()
+        if (twice) {
+            throw new IllegalArgumentException("${input}: projects listed twice: ${twice.join(', ')}")
+        }
     }
 
     /** An SDRF is named *.sdrf[.tsv] or starts with the 'source name' column. */

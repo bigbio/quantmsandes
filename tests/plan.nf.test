@@ -143,4 +143,40 @@ nextflow_function {
             assert function.result[1][1] == '/abs/b.sdrf.tsv'
         }
     }
+
+    test("refuses a project name that cannot name a staged SDRF") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/cohort-bad.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("'PX/D2'")
+        }
+    }
+
+    test("refuses a project listed twice") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/cohort-twice.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("projects listed twice: PXD1")
+        }
+    }
 }
