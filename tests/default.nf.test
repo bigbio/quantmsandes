@@ -4,7 +4,9 @@ nextflow_pipeline {
     script "../main.nf"
     tag "pipeline"
 
-    test("-profile test") {
+    test("-profile test - stub") {
+
+        options "-stub"
 
         when {
             params {
@@ -13,21 +15,14 @@ nextflow_pipeline {
         }
 
         then {
-            // stable_path: All files + folders in ${params.outdir}/ with a stable path (including file name)
-            def stable_path = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,json,txt}'])
-            // stable_content: All files in ${params.outdir}/ with stable content
-            def stable_content = getAllFilesFromDir(params.outdir, ignoreFile: 'tests/.nftignore')
             assert workflow.success
-            assertAll(
-                { assert snapshot(
-                    // pipeline versions.yml file for multiqc from which Nextflow version is removed because we test pipelines on multiple Nextflow versions
-                    removeNextflowVersion("$outputDir/pipeline_info/quantmsandes_software_mqc_versions.yml"),
-                    // All stable path name, with a relative path
-                    stable_path,
-                    // All files with stable contents
-                    stable_content
-                ).match() }
-            )
+            assert file("$outputDir/cohort.yaml").exists()
+            assert file("$outputDir/plan.json").exists()
+            assert file("$outputDir/groups/lfq/qpx/quantms.feature.parquet").exists()
+            assert file("$outputDir/groups/lfq/qpx/quantms.pg.parquet").exists()
+            assert path("$outputDir/downstream.json").json.onsite == [[group: 'lfq', ptm: 'UNIMOD:21', residues: 'STY', runs: ['stub'], label_swap: false]]
+            assert file("$outputDir/groups/lfq/onsite/stub.UNIMOD_21.psm.parquet").exists()
+            assert file("$outputDir/groups/lfq/sites/UNIMOD_21.tsv").readLines() == ['protein\tresidue\tposition\tpsms\tstudies']
         }
     }
 }

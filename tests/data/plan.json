@@ -1,0 +1,140 @@
+{
+ "cohort": "demo",
+ "units": [
+  {
+   "id": "search:C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804",
+   "kind": "search",
+   "group": "lfq",
+   "run": "C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804",
+   "needs": [],
+   "outputs": [
+    "runs/C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804/C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804.pin",
+    "groups/lfq/quant/C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804.ms1.parquet",
+    "groups/lfq/quant/C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804.ms2.parquet",
+    "groups/lfq/quant/C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804.quant.parquet",
+    ".done/search:C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804"
+   ],
+   "size": {
+    "threads": 16,
+    "memory_gb": 32
+   }
+  },
+  {
+   "id": "search:C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487",
+   "kind": "search",
+   "group": "lfq",
+   "run": "C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487",
+   "needs": [],
+   "outputs": [
+    "runs/C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487/C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487.pin",
+    "groups/lfq/quant/C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487.ms1.parquet",
+    "groups/lfq/quant/C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487.ms2.parquet",
+    "groups/lfq/quant/C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487.quant.parquet",
+    ".done/search:C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487"
+   ],
+   "size": {
+    "threads": 16,
+    "memory_gb": 32
+   }
+  },
+  {
+   "id": "rescore:lfq",
+   "kind": "rescore",
+   "group": "lfq",
+   "run": null,
+   "needs": [
+    "search:C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804",
+    "search:C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487"
+   ],
+   "outputs": [
+    "groups/lfq/lfq.target.psms.txt",
+    "groups/lfq/lfq.decoy.psms.txt",
+    "groups/lfq/lfq.weights.txt",
+    ".done/rescore:lfq"
+   ],
+   "size": {
+    "threads": 32,
+    "memory_gb": 32
+   }
+  },
+  {
+   "id": "library:lfq",
+   "kind": "library",
+   "group": "lfq",
+   "run": null,
+   "needs": [
+    "rescore:lfq"
+   ],
+   "outputs": [
+    "groups/lfq/quant/library.parquet",
+    "groups/lfq/quant/alignment.parquet",
+    ".done/library:lfq"
+   ],
+   "size": {
+    "threads": 32,
+    "memory_gb": 64
+   }
+  },
+  {
+   "id": "extract:lfq:C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804",
+   "kind": "extract",
+   "group": "lfq",
+   "run": "C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804",
+   "needs": [
+    "library:lfq"
+   ],
+   "outputs": [
+    "groups/lfq/quant/C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804.extract.parquet",
+    ".done/extract:lfq:C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804"
+   ],
+   "size": {
+    "threads": 8,
+    "memory_gb": 16
+   }
+  },
+  {
+   "id": "extract:lfq:C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487",
+   "kind": "extract",
+   "group": "lfq",
+   "run": "C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487",
+   "needs": [
+    "library:lfq"
+   ],
+   "outputs": [
+    "groups/lfq/quant/C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487.extract.parquet",
+    ".done/extract:lfq:C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487"
+   ],
+   "size": {
+    "threads": 8,
+    "memory_gb": 16
+   }
+  },
+  {
+   "id": "lfq-finalize:lfq",
+   "kind": "lfq-finalize",
+   "group": "lfq",
+   "run": null,
+   "needs": [
+    "extract:lfq:C3L-04760_CPTAC_SKCM_HLAI-W632_BI_EB-20230614-TeamHLA_f00_Slot2-3_1_4804",
+    "extract:lfq:C3L-06428_CPTAC_SKCM_HLAI-W632_BI_EB-20230522-GH-MKP_f00_Slot1-73_1_4487"
+   ],
+   "outputs": [
+    "groups/lfq/qpx/quantms.feature.parquet",
+    "groups/lfq/qpx/quantms.pg.parquet",
+    ".done/lfq-finalize:lfq"
+   ],
+   "size": {
+    "threads": 32,
+    "memory_gb": 64
+   },
+   "args": [
+    "--enzyme",
+    "nonspecific",
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M)"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,29 @@
+nextflow_process {
+
+    name "Test Process COHORT_PLAN"
+    script "../modules/local/cohort_plan/main.nf"
+    process "COHORT_PLAN"
+    tag "modules"
+    tag "cohort_plan"
+
+    test("emits plan.json - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = file("\${projectDir}/tests/data/cohort.yaml")
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert path(process.out.plan[0]).fileName.toString() == 'plan.json'
+            def units = path(process.out.plan[0]).json.units
+            assert units.collect { u -> u.id } == ['search:stub', 'rescore:lfq', 'library:lfq', 'extract:lfq:stub', 'lfq-finalize:lfq']
+            assert units.every { u -> u.outputs[-1] == ".done/${u.id}" }
+        }
+    }
+}

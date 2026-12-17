@@ -1,0 +1,118 @@
+nextflow_workflow {
+
+    name "Test Subworkflow COHORT"
+    script "../subworkflows/local/cohort/main.nf"
+    workflow "COHORT"
+    config "./cohort.config"
+    tag "subworkflows"
+    tag "cohort"
+
+    test("runs the units of a 2-run TMT and a 2-run LFQ group in plan order - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                input[0] = channel.fromList(Plan.units(file("\${projectDir}/tests/data/plan-tmt-lfq.json")))
+                input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
+                input[2] = channel.value(file("\${projectDir}/tests/data/plan-tmt-lfq.json"))
+                """
+            }
+        }
+
+        then {
+            // The tasks of a trace file by unit id (the tag), submit and complete in ms.
+            def trace = { String path ->
+                def lines = new File(path).readLines()
+                def header = lines[0].split('\t') as List
+                lines.drop(1)
+                    .collect { l -> [header, l.split('\t') as List].transpose().collectEntries() }
+                    .collectEntries { t ->
+                        def id = (t.name =~ /\((.*)\)$/)[0][1]
+                        [(id): [status: t.status, hash: t.hash, submit: t.submit as long, complete: (t.complete ?: '0') as long]]
+                    }
+            }
+            // The test's own Nextflow command again, in its launch folder, with -resume.
+            def resume = {
+                def meta = "${launchDir}/meta"
+                def first = new File("${meta}/nextflow.log").readLines().find { l -> l.contains('$> nextflow') }
+                def args = first.substring(first.indexOf('$> ') + 3).tokenize(' ')
+                def script = new File(args[args.indexOf('run') + 1])
+                script.text = new File("${meta}/mock.nf").text
+                args[args.indexOf('-log') + 1] = "${meta}/resume.log".toString()
+                args[args.indexOf('-with-trace') + 1] = "${launchDir}/resume.csv".toString()
+                try {
+                    def p = new ProcessBuilder(args + ['-resume']).directory(new File("${launchDir}")).redirectErrorStream(true).start()
+                    def text = p.inputStream.text
+                    p.waitFor()
+                    [exitValue: p.exitValue(), text: text]
+                } finally {
+                    script.delete()
+                }
+            }
+
+            assert workflow.success
+
+            def tasks = trace("${launchDir}/meta/trace.csv")
+            assert tasks.size() == 11
+            assert tasks.values().every { t -> t.status == 'COMPLETED' }
+
+            def after = { String later, List<String> earlier ->
+                earlier.every { e -> tasks[later].submit >= tasks[e].complete }
+            }
+            assert after('search:t2', ['search:t1'])
+            assert after('search:l2', ['search:l1'])
+            assert after('rescore:tmt', ['search:t1', 'search:t2'])
+            assert after('tmt-finalize:tmt', ['rescore:tmt'])
+            assert after('rescore:lfq', ['search:l1', 'search:l2'])
+            assert after('library:lfq', ['rescore:lfq'])
+            assert after('extract:lfq:l1', ['library:lfq'])
+            assert after('extract:lfq:l2', ['library:lfq'])
+            assert after('lfq-finalize:lfq', ['extract:lfq:l1', 'extract:lfq:l2'])
+
+            def outputs = workflow.out.outputs.collectEntries { unit, files -> [(unit.id): files] }
+            assert outputs.size() == 11
+            assert outputs['lfq-finalize:lfq'].collect { f -> file(f).name }.contains('lfq-finalize:lfq')
+            assert file("$outputDir/groups/lfq/qpx/quantms.pg.parquet").exists()
+            assert file("$outputDir/groups/tmt/qpx/quantms.feature.parquet").exists()
+            assert !file("$outputDir/runs").exists()
+            assert !file("$outputDir/.done").exists()
+
+            def extract = tasks['extract:lfq:l1']
+            def workDir = new File("${launchDir}/work/${extract.hash.tokenize('/')[0]}")
+                .listFiles()
+                .find { d -> d.name.startsWith(extract.hash.tokenize('/')[1]) }
+            assert new File(workDir, 'groups/lfq/quant/l1.ms1.parquet').exists()
+            assert new File(workDir, 'runs/l1/l1.pin').exists()
+            assert new File(workDir, 'groups/lfq/quant/library.parquet').exists()
+            assert new File(workDir, '.done/library:lfq').exists()
+            assert !new File(workDir, 'groups/lfq/quant/l2.ms1.parquet').exists()
+            assert !new File(workDir, 'runs/l2').exists()
+            assert !new File(workDir, '.done/search:l2').exists()
+            def finalizeDir = new File("${launchDir}/work/${tasks['lfq-finalize:lfq'].hash.tokenize('/')[0]}")
+                .listFiles()
+                .find { d -> d.name.startsWith(tasks['lfq-finalize:lfq'].hash.tokenize('/')[1]) }
+            assert new File(finalizeDir, 'groups/lfq/quant/l2.ms1.parquet').exists()
+            assert new File(finalizeDir, 'runs/l1/l1.pin').exists()
+            def searchDir = new File("${launchDir}/work/${tasks['search:t1'].hash.tokenize('/')[0]}")
+                .listFiles()
+                .find { d -> d.name.startsWith(tasks['search:t1'].hash.tokenize('/')[1]) }
+            def staged = new File(searchDir, 'spectrum/t1.raw').toPath()
+            assert java.nio.file.Files.isSymbolicLink(staged)
+            assert java.nio.file.Files.readSymbolicLink(staged).toString() == '/data/raw/t1.raw'
+            def marker = new File(workDir, '.done/extract:lfq:l1')
+            assert marker.delete()
+
+            def again = resume(launchDir)
+            assert again.exitValue == 0 : again.text
+            def resumed = trace("${launchDir}/resume.csv")
+            def ran = resumed.findAll { _id, t -> t.status != 'CACHED' }.keySet()
+            assert ran == ['extract:lfq:l1', 'lfq-finalize:lfq'] as Set
+            assert resumed.findAll { _id, t -> t.status == 'CACHED' }.size() == 9
+        }
+    }
+}

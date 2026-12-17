@@ -1,0 +1,107 @@
+nextflow_function {
+
+    name "Test Plan.units"
+    script "tests/plan.nf"
+    function "planUnits"
+    tag "plan"
+
+    test("keeps the seven scheduling keys") {
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def units = function.result
+            assert units.size() == 7
+            assert units.every { it.keySet() as List == ['id', 'kind', 'group', 'run', 'needs', 'outputs', 'size'] }
+            assert units.findAll { it.run == null }.size() > 0
+            assert units.findAll { it.run == null }.every { it.kind.endsWith('finalize') || it.group }
+            assert units.find { it.kind == 'search' }.size.keySet() == ['threads', 'memory_gb'] as Set
+        }
+    }
+
+    test("fails without a units list") {
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/noplan.json"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("no 'units' list")
+        }
+    }
+
+    test("accepts a plan whose groups all have a finalize unit") {
+
+        function "checkGroups"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-tmt-lfq.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == true
+        }
+    }
+
+    test("refuses a dda or xl group, naming it and its kind") {
+
+        function "checkGroups"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-dda-xl.json"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            def out = function.stdout.toString()
+            assert out.contains("dda (kind dda)")
+            assert out.contains("xl (kind xl)")
+            assert out.contains("supports LFQ and TMT groups")
+            assert !out.contains("tmt (kind")
+        }
+    }
+
+    test("reads the id, group and raw file of each run") {
+
+        function "planRuns"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-tmt-lfq.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [
+                [run: 't1', group: 'tmt', file: '/data/raw/t1.raw'],
+                [run: 't2', group: 'tmt', file: '/data/raw/t2.raw'],
+                [run: 'l1', group: 'lfq', file: '/data/raw/l1.raw'],
+                [run: 'l2', group: 'lfq', file: '/data/raw/l2.raw'],
+            ]
+        }
+    }
+}

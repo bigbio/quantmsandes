@@ -1,0 +1,96 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+SCRIPT = Path(__file__).resolve().parents[2] / "bin" / "cohort_config.py"
+
+
+def run(tmp_path, *args):
+    out = tmp_path / "cohort.yaml"
+    subprocess.run(
+        [sys.executable, str(SCRIPT), "--root-folder", "/data/raw", "--database", "/db/h.fasta",
+         "--name", "demo", "--index-cache-dir", "/cache/index", "--out", str(out), *args],
+        check=True,
+    )
+    return yaml.safe_load(out.read_text())
+
+
+def test_single_sdrf_is_cohort_of_one(tmp_path):
+    sdrf = tmp_path / "PXD000001.sdrf.tsv"
+    sdrf.write_text("source name\n")
+    cfg = run(tmp_path, "--input", str(sdrf))
+    assert cfg["io"] == {"database": "/db/h.fasta"}
+    c = cfg["cohort"]
+    assert c["sdrfs"] == [{"project": "PXD000001", "sdrf": str(sdrf)}]
+    assert c["name"] == "demo"
+    assert c["data_dir"] == "/data/raw"
+    assert c["output_dir"] == "."
+    assert c["run_name"] == "{project}.{stem}"
+    assert c["index_cache_dir"] == "/cache/index"
+    assert "overrides" not in c and "exclude" not in c
+
+
+def test_tsv_lists_projects(tmp_path):
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b.sdrf.tsv").write_text("x\n")
+    tsv = tmp_path / "cohort.tsv"
+    tsv.write_text("project\tsdrf\nPXD1\t/abs/a.sdrf.tsv\nPXD2\tsub/b.sdrf.tsv\n")
+    cfg = run(tmp_path, "--input", str(tsv))
+    assert cfg["cohort"]["sdrfs"] == [
+        {"project": "PXD1", "sdrf": "/abs/a.sdrf.tsv"},
+        {"project": "PXD2", "sdrf": str(tmp_path / "sub" / "b.sdrf.tsv")},
+    ]
+
+
+def test_tsv_without_header(tmp_path):
+    tsv = tmp_path / "list.tsv"
+    tsv.write_text("PXD1\t/abs/a.sdrf.tsv\n")
+    cfg = run(tmp_path, "--input", str(tsv))
+    assert cfg["cohort"]["sdrfs"] == [{"project": "PXD1", "sdrf": "/abs/a.sdrf.tsv"}]
+
+
+def test_andes_config_merged_params_win(tmp_path):
+    sdrf = tmp_path / "PXD000001.sdrf.tsv"
+    sdrf.write_text("x\n")
+    user = tmp_path / "andes.yaml"
+    user.write_text(yaml.safe_dump({
+        "io": {"database": "/other.fasta", "threads": 4},
+        "search": {"enzyme": "trypsin"},
+        "rescoring": {"fdr": 0.01},
+        "cohort": {
+            "data_dir": "/elsewhere",
+            "sdrfs": [{"project": "X", "sdrf": "/x"}],
+            "exclude": ["PXD000001.run7"],
+            "overrides": {"PXD000001": {"search": {"enzyme": "lysc"}}},
+        },
+    }))
+    cfg = run(tmp_path, "--input", str(sdrf), "--andes-config", str(user))
+    assert cfg["io"] == {"database": "/db/h.fasta", "threads": 4}
+    assert cfg["search"] == {"enzyme": "trypsin"}
+    assert cfg["rescoring"] == {"fdr": 0.01}
+    c = cfg["cohort"]
+    assert c["data_dir"] == "/data/raw"
+    assert c["sdrfs"] == [{"project": "PXD000001", "sdrf": str(sdrf)}]
+    assert c["exclude"] == ["PXD000001.run7"]
+    assert c["overrides"] == {"PXD000001": {"search": {"enzyme": "lysc"}}}
+
+
+def test_andes_config_must_be_a_mapping(tmp_path):
+    import pytest
+
+    sdrf = tmp_path / "PXD000001.sdrf.tsv"
+    sdrf.write_text("x\n")
+    for body in ("- a\n- b\n", ""):
+        bad = tmp_path / "bad.yaml"
+        bad.write_text(body)
+        with pytest.raises(subprocess.CalledProcessError) as err:
+            subprocess.run(
+                [sys.executable, str(SCRIPT), "--input", str(sdrf), "--root-folder", "/r",
+                 "--database", "/d", "--name", "n", "--index-cache-dir", "/c",
+                 "--andes-config", str(bad), "--out", str(tmp_path / "o.yaml")],
+                check=True, capture_output=True,
+            )
+        assert b"must be a YAML mapping" in err.value.stderr
+        assert b"Traceback" not in err.value.stderr

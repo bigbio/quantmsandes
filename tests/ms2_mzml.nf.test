@@ -1,0 +1,44 @@
+nextflow_process {
+
+    name "Test Process MS2_MZML"
+    script "../modules/local/ms2_mzml/main.nf"
+    process "MS2_MZML"
+    tag "modules"
+    tag "ms2_mzml"
+
+    test("names the mzML after the run - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = ['PXD1.run_a', file("\${projectDir}/tests/data/run_a.raw")]
+                """
+            }
+        }
+
+        then {
+            assert process.success
+            assert path(process.out.mzml[0][1]).fileName.toString() == 'PXD1.run_a.mzML'
+        }
+    }
+
+    test("refuses a file that is not Thermo .raw - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = ['run_b', file("\${projectDir}/tests/data/run_b.d")]
+                """
+            }
+        }
+
+        then {
+            assert process.failed
+            assert process.stdout.any { l -> l.contains('MS2_MZML: run_b.d: only Thermo .raw is supported for onsite') }
+        }
+    }
+}

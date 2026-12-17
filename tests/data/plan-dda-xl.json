@@ -1,0 +1,142 @@
+{
+ "cohort": "c",
+ "groups": [
+  {
+   "name": "tmt",
+   "kind": "tmt"
+  },
+  {
+   "name": "dda",
+   "kind": "dda"
+  },
+  {
+   "name": "xl",
+   "kind": "xl"
+  }
+ ],
+ "runs": [],
+ "units": [
+  {
+   "id": "search:t1",
+   "kind": "search",
+   "group": "tmt",
+   "run": "t1",
+   "needs": [],
+   "outputs": [
+    ".done/search:t1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "rescore:tmt",
+   "kind": "rescore",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "search:t1"
+   ],
+   "outputs": [
+    ".done/rescore:tmt"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "tmt-finalize:tmt",
+   "kind": "tmt-finalize",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "rescore:tmt"
+   ],
+   "outputs": [
+    ".done/tmt-finalize:tmt"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "search:d1",
+   "kind": "search",
+   "group": "dda",
+   "run": "d1",
+   "needs": [],
+   "outputs": [
+    ".done/search:d1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "rescore:dda",
+   "kind": "rescore",
+   "group": "dda",
+   "run": null,
+   "needs": [
+    "search:d1"
+   ],
+   "outputs": [
+    ".done/rescore:dda"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "inference:dda",
+   "kind": "inference",
+   "group": "dda",
+   "run": null,
+   "needs": [
+    "rescore:dda"
+   ],
+   "outputs": [
+    ".done/inference:dda"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "search:x1",
+   "kind": "search",
+   "group": "xl",
+   "run": "x1",
+   "needs": [],
+   "outputs": [
+    ".done/search:x1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  },
+  {
+   "id": "xl-fdr:xl",
+   "kind": "xl-fdr",
+   "group": "xl",
+   "run": null,
+   "needs": [
+    "search:x1"
+   ],
+   "outputs": [
+    ".done/xl-fdr:xl"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   }
+  }
+ ]
+}
