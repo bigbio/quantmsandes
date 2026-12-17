@@ -1,3 +1,4 @@
+# Runs the pipeline tests (nf-test) on pull requests and releases.
 name: Run nf-test
 on:
   pull_request:
