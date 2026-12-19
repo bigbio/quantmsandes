@@ -19,7 +19,7 @@ process ANDES_SEARCH_MANY {
 
     script:
     def bodies = units.withIndex().collect { u, i ->
-        searchCommand(u, spectra[i], cohort_yaml, plan_json, database, threadsPerRun(u))
+        searchCommand(u, spectra[i], cohort_yaml, plan_json, database, runThreads(u, units, task.cpus))
     }
     """
     ${searchAll(units, bodies)}
@@ -28,7 +28,7 @@ process ANDES_SEARCH_MANY {
     stub:
     def fail = task.ext.fail_runs ?: []
     def bodies = units.withIndex().collect { u, i ->
-        def command = searchCommand(u, spectra[i], cohort_yaml, plan_json, database, threadsPerRun(u))
+        def command = searchCommand(u, spectra[i], cohort_yaml, plan_json, database, runThreads(u, units, task.cpus))
         [
             "mkdir -p commands && cat <<'EOF' > 'commands/${u.run}.command'",
             command,
@@ -45,6 +45,16 @@ process ANDES_SEARCH_MANY {
 /** The threads of each search of a unit: --search_threads_per_run, else the plan's. */
 def threadsPerRun(unit) {
     return params.search_threads_per_run ?: unit.size.threads
+}
+
+/**
+ * The --threads of one search in a task of `cpus` cpus: its own threads, scaled down in
+ * proportion when a cpu cap (resourceLimits) gave the task fewer cpus than its runs ask for.
+ */
+def runThreads(unit, units, cpus) {
+    def asked = units.sum { u -> threadsPerRun(u) }
+    def own = threadsPerRun(unit)
+    return cpus >= asked ? own : Math.max(1, (int) Math.floor(own * cpus / asked))
 }
 
 /** The memory (GB) of each search of a unit: --search_memory_gb_per_run, else the plan's. */
