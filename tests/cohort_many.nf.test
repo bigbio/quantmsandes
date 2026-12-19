@@ -1,0 +1,183 @@
+nextflow_workflow {
+
+    name "Test Subworkflow COHORT with several searches per task"
+    script "../subworkflows/local/cohort/main.nf"
+    workflow "COHORT"
+    config "./cohort.config"
+    tag "subworkflows"
+    tag "cohort"
+    tag "cohort_many"
+
+    test("one search per task keeps the tasks and commands - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                search_runs_per_task = 1
+            }
+            workflow {
+                """
+                input[0] = channel.fromList(Plan.units(file("\${projectDir}/tests/data/plan-tmt-lfq.json")))
+                input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
+                input[2] = channel.value(file("\${projectDir}/tests/data/plan-tmt-lfq.json"))
+                input[3] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                def sdrf = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
+                input[4] = channel.value([['PXD1', 'PXD2'], [sdrf, sdrf]])
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            def tasks = Trace.tasks("${launchDir}")
+            assert snapshot(
+                tasks.collect { t -> "${t.process} (${t.tag})" }.sort(),
+                tasks.collectEntries { t -> [(t.tag): new File(t.dir, 'andes.command').text] }.sort()
+            ).match()
+        }
+    }
+
+    test("searches the rest of a group three runs per task - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                // Strings, as Nextflow 26 passes integer parameters given on the command line.
+                search_runs_per_task = '3'
+                search_threads_per_run = '2'
+                search_memory_gb_per_run = '4'
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-many.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
+                input[2] = channel.value(plan)
+                input[3] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                input[4] = channel.value([['PXD1'], [file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")]])
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            def tasks = Trace.tasks("${launchDir}")
+            assert tasks.every { t -> t.status == 'COMPLETED' }
+            def many = tasks.findAll { t -> t.process == 'ANDES_SEARCH_MANY' }
+            assert many.collect { t -> t.tag }.sort() == [
+                'search:l2,search:l3,search:l4',
+                'search:l5,search:l6,search:l7',
+                'search:l8',
+                'search:t2',
+            ]
+            assert !tasks.any { t -> t.process == 'ANDES_SEARCH_REST' }
+            many.each { t ->
+                def runs = t.tag.tokenize(',').collect { id -> id.substring('search:'.length()) }
+                runs.eachWithIndex { run, i ->
+                    def command = new File(t.dir, "commands/${run}.command").text
+                    assert command.contains("--run '${run}'")
+                    // The test profile caps a task at 4 cpus: three runs asking 2 threads each get 1.
+                    assert command.readLines().contains("        --threads ${runs.size() * 2 > 4 ? 1 : 2}".toString())
+                    assert command.contains("--spectrum 'spectrum/${i + 1}/${run}.raw'")
+                    assert command.contains("--database 'test.fasta'")
+                    assert new File(t.dir, "logs/${run}.log").exists()
+                }
+                assert new File(t.dir, 'failed.txt').text.isEmpty()
+            }
+
+            def outputs = workflow.out.outputs.collect { unit, files -> unit.id }
+            assert outputs.size() == 10
+            assert outputs.toSet().size() == 10
+            workflow.out.outputs.each { unit, files ->
+                def names = (files instanceof List ? files : [files]).collect { f -> f.toString() }
+                unit.outputs.each { o -> assert names.count { n -> n.endsWith("/${o}") } == 1 }
+            }
+        }
+    }
+
+    test("a failed run of a task is searched again alone - stub") {
+
+        options "-stub"
+        config "./cohort_many.config"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                search_runs_per_task = 3
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-many.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
+                input[2] = channel.value(plan)
+                input[3] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                input[4] = channel.value([['PXD1'], [file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")]])
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            def tasks = Trace.tasks("${launchDir}")
+            def failedTask = tasks.find { t -> t.tag == 'search:l2,search:l3,search:l4' }
+            assert new File(failedTask.dir, 'failed.txt').readLines() == ['l3']
+            assert new File(failedTask.dir, 'logs/l3.log').exists()
+            def rest = tasks.findAll { t -> t.process == 'ANDES_SEARCH_REST' }
+            assert rest.collect { t -> t.tag } == ['search:l3']
+            assert rest[0].submit >= failedTask.complete
+            assert new File(rest[0].dir, 'andes.command').text.contains("--threads 1")
+
+            def emitted = workflow.out.outputs.collectEntries { unit, files ->
+                [(unit.id): (files instanceof List ? files : [files]).collect { f -> f.toString() }]
+            }
+            assert workflow.out.outputs.size() == 10
+            assert emitted.size() == 10
+            ['search:l2', 'search:l4'].each { id ->
+                assert emitted[id].every { f -> f.startsWith(failedTask.dir.toString()) } : id
+            }
+            assert emitted['search:l3'].every { f -> f.startsWith(rest[0].dir.toString()) }
+        }
+    }
+
+    test("the first search of each group runs alone before the group's other searches - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+                search_runs_per_task = 3
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-many.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
+                input[2] = channel.value(plan)
+                input[3] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                input[4] = channel.value([['PXD1'], [file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")]])
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+            def tasks = Trace.tasks("${launchDir}")
+            def first = tasks.findAll { t -> t.process == 'ANDES_SEARCH_FIRST' }
+            assert first.collect { t -> t.tag }.sort() == ['search:l1', 'search:t1']
+            def firstOf = first.collectEntries { t -> [(t.tag.substring('search:'.length(), 'search:'.length() + 1)): t] }
+            def many = tasks.findAll { t -> t.process == 'ANDES_SEARCH_MANY' }
+            assert many.size() == 4
+            many.each { t ->
+                def group = t.tag.substring('search:'.length(), 'search:'.length() + 1)
+                assert t.submit >= firstOf[group].complete : t.tag
+                assert !t.tag.contains(firstOf[group].tag)
+            }
+        }
+    }
+}

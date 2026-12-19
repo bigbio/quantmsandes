@@ -1,0 +1,278 @@
+{
+ "units": [
+  {
+   "id": "search:l1",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l1",
+   "needs": [],
+   "outputs": [
+    "runs/l1/l1.pin",
+    ".done/search:l1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l2",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l2",
+   "needs": [],
+   "outputs": [
+    "runs/l2/l2.pin",
+    ".done/search:l2"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l3",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l3",
+   "needs": [],
+   "outputs": [
+    "runs/l3/l3.pin",
+    ".done/search:l3"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l4",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l4",
+   "needs": [],
+   "outputs": [
+    "runs/l4/l4.pin",
+    ".done/search:l4"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l5",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l5",
+   "needs": [],
+   "outputs": [
+    "runs/l5/l5.pin",
+    ".done/search:l5"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l6",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l6",
+   "needs": [],
+   "outputs": [
+    "runs/l6/l6.pin",
+    ".done/search:l6"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l7",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l7",
+   "needs": [],
+   "outputs": [
+    "runs/l7/l7.pin",
+    ".done/search:l7"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l8",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l8",
+   "needs": [],
+   "outputs": [
+    "runs/l8/l8.pin",
+    ".done/search:l8"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:t1",
+   "kind": "search",
+   "group": "tmt",
+   "run": "t1",
+   "needs": [],
+   "outputs": [
+    "runs/t1/t1.pin",
+    ".done/search:t1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:t2",
+   "kind": "search",
+   "group": "tmt",
+   "run": "t2",
+   "needs": [],
+   "outputs": [
+    "runs/t2/t2.pin",
+    ".done/search:t2"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  }
+ ],
+ "runs": [
+  {
+   "run": "l1",
+   "project": "PXD1",
+   "file": "/data/raw/l1.raw",
+   "dir": "runs/l1",
+   "stage_as": "l1.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l2",
+   "project": "PXD1",
+   "file": "/data/raw/l2.raw",
+   "dir": "runs/l2",
+   "stage_as": "l2.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l3",
+   "project": "PXD1",
+   "file": "/data/raw/l3.raw",
+   "dir": "runs/l3",
+   "stage_as": "l3.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l4",
+   "project": "PXD1",
+   "file": "/data/raw/l4.raw",
+   "dir": "runs/l4",
+   "stage_as": "l4.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l5",
+   "project": "PXD1",
+   "file": "/data/raw/l5.raw",
+   "dir": "runs/l5",
+   "stage_as": "l5.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l6",
+   "project": "PXD1",
+   "file": "/data/raw/l6.raw",
+   "dir": "runs/l6",
+   "stage_as": "l6.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l7",
+   "project": "PXD1",
+   "file": "/data/raw/l7.raw",
+   "dir": "runs/l7",
+   "stage_as": "l7.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "l8",
+   "project": "PXD1",
+   "file": "/data/raw/l8.raw",
+   "dir": "runs/l8",
+   "stage_as": "l8.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": []
+  },
+  {
+   "run": "t1",
+   "project": "PXD1",
+   "file": "/data/raw/t1.raw",
+   "dir": "runs/t1",
+   "stage_as": "t1.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": []
+  },
+  {
+   "run": "t2",
+   "project": "PXD1",
+   "file": "/data/raw/t2.raw",
+   "dir": "runs/t2",
+   "stage_as": "t2.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": []
+  }
+ ],
+ "groups": [
+  {
+   "name": "lfq",
+   "kind": "lfq",
+   "dir": "groups/lfq"
+  },
+  {
+   "name": "tmt",
+   "kind": "tmt",
+   "dir": "groups/tmt"
+  }
+ ]
+}
