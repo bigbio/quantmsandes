@@ -98,7 +98,8 @@
             "description": "How the andes searches of a cohort are packed into tasks.",
             "properties": {
                 "search_runs_per_task": {
-                    "type": "integer",
+                    "type": ["integer", "string"],
+                    "pattern": "^[1-9][0-9]*$",
                     "default": 1,
                     "minimum": 1,
                     "description": "Number of andes searches run at once in one task.",
@@ -106,13 +107,15 @@
                     "fa_icon": "fas fa-layer-group"
                 },
                 "search_threads_per_run": {
-                    "type": "integer",
+                    "type": ["integer", "string"],
+                    "pattern": "^[1-9][0-9]*$",
                     "minimum": 1,
                     "description": "Threads of each search in a task of several searches (default: the plan's threads).",
                     "fa_icon": "fas fa-microchip"
                 },
                 "search_memory_gb_per_run": {
-                    "type": "integer",
+                    "type": ["integer", "string"],
+                    "pattern": "^[1-9][0-9]*$",
                     "minimum": 1,
                     "description": "Memory in GB of each search in a task of several searches (default: the plan's memory).",
                     "fa_icon": "fas fa-memory"

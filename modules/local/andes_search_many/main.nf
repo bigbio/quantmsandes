@@ -44,7 +44,7 @@ process ANDES_SEARCH_MANY {
 
 /** The threads of each search of a unit: --search_threads_per_run, else the plan's. */
 def threadsPerRun(unit) {
-    return params.search_threads_per_run ?: unit.size.threads
+    return params.search_threads_per_run ? (params.search_threads_per_run as int) : unit.size.threads
 }
 
 /**
@@ -59,7 +59,7 @@ def runThreads(unit, units, cpus) {
 
 /** The memory (GB) of each search of a unit: --search_memory_gb_per_run, else the plan's. */
 def memoryPerRun(unit) {
-    return params.search_memory_gb_per_run ?: unit.size.memory_gb
+    return params.search_memory_gb_per_run ? (params.search_memory_gb_per_run as int) : unit.size.memory_gb
 }
 
 /**

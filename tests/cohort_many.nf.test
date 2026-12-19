@@ -46,9 +46,10 @@ nextflow_workflow {
         when {
             params {
                 outdir = "$outputDir"
-                search_runs_per_task = 3
-                search_threads_per_run = 2
-                search_memory_gb_per_run = 4
+                // Strings, as Nextflow 26 passes integer parameters given on the command line.
+                search_runs_per_task = '3'
+                search_threads_per_run = '2'
+                search_memory_gb_per_run = '4'
             }
             workflow {
                 """

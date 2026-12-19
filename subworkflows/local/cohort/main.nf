@@ -41,7 +41,7 @@ workflow COHORT {
     )
     def ch_warm = ANDES_SEARCH_FIRST.out.outputs.map { unit, _files -> [unit.group] }
     def ch_rest = ch_info.filter { i -> i.depth == 0 && !i.first }.map { i -> i.unit }
-    def runsPerTask = params.search_runs_per_task ?: 1
+    def runsPerTask = (params.search_runs_per_task ?: 1) as int
     def ch_searched
     if (runsPerTask == 1) {
         ANDES_SEARCH_REST(
