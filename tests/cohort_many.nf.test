@@ -79,7 +79,8 @@ nextflow_workflow {
                 runs.eachWithIndex { run, i ->
                     def command = new File(t.dir, "commands/${run}.command").text
                     assert command.contains("--run '${run}'")
-                    assert command.contains("--threads 2")
+                    // The test profile caps a task at 4 cpus: three runs asking 2 threads each get 1.
+                    assert command.readLines().contains("        --threads ${runs.size() * 2 > 4 ? 1 : 2}".toString())
                     assert command.contains("--spectrum 'spectrum/${i + 1}/${run}.raw'")
                     assert command.contains("--database 'test.fasta'")
                     assert new File(t.dir, "logs/${run}.log").exists()
