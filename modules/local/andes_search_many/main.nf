@@ -54,7 +54,7 @@ def threadsPerRun(unit) {
 def runThreads(unit, units, cpus) {
     def asked = units.sum { u -> threadsPerRun(u) }
     def own = threadsPerRun(unit)
-    return cpus >= asked ? own : Math.max(1, (int) Math.floor(own * cpus / asked))
+    return cpus >= asked ? own : Math.max(1, Math.floor(own * cpus / asked) as int)
 }
 
 /** The memory (GB) of each search of a unit: --search_memory_gb_per_run, else the plan's. */
