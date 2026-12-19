@@ -1,0 +1,37 @@
+{
+    "one search per task keeps the tasks and commands - stub": {
+        "content": [
+            [
+                "ANDES_SEARCH_FIRST (search:l1)",
+                "ANDES_SEARCH_FIRST (search:t1)",
+                "ANDES_SEARCH_REST (search:l2)",
+                "ANDES_SEARCH_REST (search:t2)",
+                "ANDES_STAGE_1 (rescore:lfq)",
+                "ANDES_STAGE_1 (rescore:tmt)",
+                "ANDES_STAGE_2 (library:lfq)",
+                "ANDES_STAGE_2 (tmt-finalize:tmt)",
+                "ANDES_STAGE_3 (extract:lfq:l1)",
+                "ANDES_STAGE_3 (extract:lfq:l2)",
+                "ANDES_STAGE_4 (lfq-finalize:lfq)"
+            ],
+            {
+                "extract:lfq:l1": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'extract:lfq:l1' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n",
+                "extract:lfq:l2": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'extract:lfq:l2' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n",
+                "lfq-finalize:lfq": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'lfq-finalize:lfq' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n",
+                "library:lfq": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'library:lfq' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n",
+                "rescore:lfq": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'rescore:lfq' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n",
+                "rescore:tmt": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'rescore:tmt' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n",
+                "search:l1": "andes cohort search \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --spectrum 'spectrum/l1.raw' \\\n    --database 'test.fasta' \\\n    --run 'l1' \\\n    --root . \\\n    --threads 1\n",
+                "search:l2": "andes cohort search \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --spectrum 'spectrum/l2.raw' \\\n    --database 'test.fasta' \\\n    --run 'l2' \\\n    --root . \\\n    --threads 1\n",
+                "search:t1": "andes cohort search \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --spectrum 'spectrum/t1.raw' \\\n    --database 'test.fasta' \\\n    --run 't1' \\\n    --root . \\\n    --threads 1\n",
+                "search:t2": "andes cohort search \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --spectrum 'spectrum/t2.raw' \\\n    --database 'test.fasta' \\\n    --run 't2' \\\n    --root . \\\n    --threads 1\n",
+                "tmt-finalize:tmt": "andes cohort stage \\\n    --plan plan-tmt-lfq.json \\\n    --config cohort.yaml \\\n    --database 'test.fasta' \\\n    --sdrf 'PXD1=sdrf/PXD1.sdrf.tsv' --sdrf 'PXD2=sdrf/PXD2.sdrf.tsv' \\\n    --unit 'tmt-finalize:tmt' \\\n    --root . \\\n    --threads 1 \\\n    --memory-gb 1\n"
+            }
+        ],
+        "meta": {
+            "nf-test": "0.9.3",
+            "nextflow": "25.10.4"
+        },
+        "timestamp": "2026-12-19T06:54:57.423862"
+    }
+}

@@ -1,10 +1,13 @@
 //
-// Runs the units of an andes cohort plan: one ANDES_SEARCH task per run, one ANDES_STAGE
-// task per group unit, each started once every unit it needs has emitted its outputs.
+// Runs the units of an andes cohort plan: one ANDES_SEARCH task per run (or, with
+// --search_runs_per_task above 1, one ANDES_SEARCH_MANY task per that many runs of a group),
+// one ANDES_STAGE task per group unit, each started once every unit it needs has emitted
+// its outputs.
 //
 
 include { ANDES_SEARCH as ANDES_SEARCH_FIRST } from '../../../modules/local/andes_search/main'
 include { ANDES_SEARCH as ANDES_SEARCH_REST  } from '../../../modules/local/andes_search/main'
+include { ANDES_SEARCH_MANY                  } from '../../../modules/local/andes_search_many/main'
 include { ANDES_STAGE  as ANDES_STAGE_1      } from '../../../modules/local/andes_stage/main'
 include { ANDES_STAGE  as ANDES_STAGE_2      } from '../../../modules/local/andes_stage/main'
 include { ANDES_STAGE  as ANDES_STAGE_3      } from '../../../modules/local/andes_stage/main'
@@ -37,19 +40,57 @@ workflow COHORT {
             .combine(database)
     )
     def ch_warm = ANDES_SEARCH_FIRST.out.outputs.map { unit, _files -> [unit.group] }
-    ANDES_SEARCH_REST(
-        withSpectrum(
-            ch_info.filter { i -> i.depth == 0 && !i.first }
-                .map { i -> [i.unit.group, i.unit] }
-                .combine(ch_warm, by: 0)
-                .map { _group, unit -> unit },
-            ch_spectra
+    def ch_rest = ch_info.filter { i -> i.depth == 0 && !i.first }.map { i -> i.unit }
+    def runsPerTask = params.search_runs_per_task ?: 1
+    def ch_searched
+    if (runsPerTask == 1) {
+        ANDES_SEARCH_REST(
+            withSpectrum(
+                ch_rest.map { unit -> [unit.group, unit] }
+                    .combine(ch_warm, by: 0)
+                    .map { _group, unit -> unit },
+                ch_spectra
+            )
+                .combine(cohort_yaml)
+                .combine(plan_json)
+                .combine(database)
         )
-            .combine(cohort_yaml)
-            .combine(plan_json)
-            .combine(database)
-    )
-    def ch_outputs = ANDES_SEARCH_FIRST.out.outputs.mix(ANDES_SEARCH_REST.out.outputs)
+        ch_searched = ANDES_SEARCH_REST.out.outputs
+    }
+    else {
+        //
+        // The other searches of a group, runsPerTask at a time in plan order; a run whose
+        // search failed there is searched again alone.
+        //
+        def ch_batches = ch_rest.toList().flatMap { all ->
+            all.groupBy { u -> u.group }.values().collectMany { us -> us.collate(runsPerTask) }
+        }
+        ANDES_SEARCH_MANY(
+            withSpectra(
+                ch_batches.map { batch -> [batch[0].group, batch] }
+                    .combine(ch_warm, by: 0)
+                    .map { _group, batch -> batch },
+                ch_spectra
+            )
+                .combine(cohort_yaml)
+                .combine(plan_json)
+                .combine(database)
+        )
+        def ch_split = ANDES_SEARCH_MANY.out.searched
+            .flatMap { batch, failed, files -> splitSearched(batch, failed, files) }
+            .branch { _unit, files ->
+                done: files != null
+                failed: true
+            }
+        ANDES_SEARCH_REST(
+            withSpectrum(ch_split.failed.map { unit, _files -> unit }, ch_spectra)
+                .combine(cohort_yaml)
+                .combine(plan_json)
+                .combine(database)
+        )
+        ch_searched = ch_split.done.mix(ANDES_SEARCH_REST.out.outputs)
+    }
+    def ch_outputs = ANDES_SEARCH_FIRST.out.outputs.mix(ch_searched)
 
     ANDES_STAGE_1(stageInputs(ch_info, 1, ch_outputs, cohort_yaml, plan_json, database, sdrfs))
     ch_outputs = ch_outputs.mix(ANDES_STAGE_1.out.outputs)
@@ -66,11 +107,43 @@ workflow COHORT {
 
 /** Each search unit with its run's spectrum file, from the run id -> file map `spectra`. */
 def withSpectrum(searches, spectra) {
-    return searches.combine(spectra).map { unit, files ->
-        if (!files.containsKey(unit.run)) {
-            error("Plan unit ${unit.id} searches run ${unit.run}, which the plan's runs lack")
+    return searches.combine(spectra).map { unit, files -> [unit, spectrumOf(unit, files)] }
+}
+
+/** The spectrum file of search unit `unit`, from the run id -> file map `files`. */
+def spectrumOf(unit, files) {
+    if (!files.containsKey(unit.run)) {
+        error("Plan unit ${unit.id} searches run ${unit.run}, which the plan's runs lack")
+    }
+    return file(files[unit.run])
+}
+
+/** Each list of search units of `searches` with its runs' spectrum files, in the same order. */
+def withSpectra(searches, spectra) {
+    // Wrapped, so that combine does not take the list of units for a tuple.
+    return searches.map { units -> [units] }.combine(spectra).map { units, files ->
+        [units, units.collect { unit -> spectrumOf(unit, files) }]
+    }
+}
+
+/**
+ * Each unit of an ANDES_SEARCH_MANY task with its outputs among `files`, or with null when
+ * its run is listed in `failed` (failed.txt).
+ */
+def splitSearched(List units, failed, files) {
+    def failedRuns = failed.readLines().findAll { l -> l } as Set
+    def list = files instanceof List ? files : [files]
+    return units.collect { unit ->
+        if (failedRuns.contains(unit.run)) {
+            return [unit, null]
         }
-        [unit, file(files[unit.run])]
+        [unit, unit.outputs.collect { rel ->
+            def found = list.find { f -> f.toString().endsWith("/${rel}") }
+            if (found == null) {
+                error("Plan unit ${unit.id} finished without its output ${rel}")
+            }
+            found
+        }]
     }
 }
 
