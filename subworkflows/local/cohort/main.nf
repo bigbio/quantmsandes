@@ -16,6 +16,8 @@ workflow COHORT {
     units       // channel: one map per plan unit (Plan.units)
     cohort_yaml // channel: value, cohort.yaml
     plan_json   // channel: value, plan.json
+    database    // channel: value, protein database
+    sdrfs       // channel: value, [ [projects], [SDRF files] ] (Sdrfs.read)
 
     main:
     def ch_info = units.toList().flatMap { all -> rank(all) }
@@ -32,6 +34,7 @@ workflow COHORT {
         withSpectrum(ch_info.filter { i -> i.depth == 0 && i.first }.map { i -> i.unit }, ch_spectra)
             .combine(cohort_yaml)
             .combine(plan_json)
+            .combine(database)
     )
     def ch_warm = ANDES_SEARCH_FIRST.out.outputs.map { unit, _files -> [unit.group] }
     ANDES_SEARCH_REST(
@@ -44,16 +47,17 @@ workflow COHORT {
         )
             .combine(cohort_yaml)
             .combine(plan_json)
+            .combine(database)
     )
     def ch_outputs = ANDES_SEARCH_FIRST.out.outputs.mix(ANDES_SEARCH_REST.out.outputs)
 
-    ANDES_STAGE_1(stageInputs(ch_info, 1, ch_outputs, cohort_yaml, plan_json))
+    ANDES_STAGE_1(stageInputs(ch_info, 1, ch_outputs, cohort_yaml, plan_json, database, sdrfs))
     ch_outputs = ch_outputs.mix(ANDES_STAGE_1.out.outputs)
-    ANDES_STAGE_2(stageInputs(ch_info, 2, ch_outputs, cohort_yaml, plan_json))
+    ANDES_STAGE_2(stageInputs(ch_info, 2, ch_outputs, cohort_yaml, plan_json, database, sdrfs))
     ch_outputs = ch_outputs.mix(ANDES_STAGE_2.out.outputs)
-    ANDES_STAGE_3(stageInputs(ch_info, 3, ch_outputs, cohort_yaml, plan_json))
+    ANDES_STAGE_3(stageInputs(ch_info, 3, ch_outputs, cohort_yaml, plan_json, database, sdrfs))
     ch_outputs = ch_outputs.mix(ANDES_STAGE_3.out.outputs)
-    ANDES_STAGE_4(stageInputs(ch_info, 4, ch_outputs, cohort_yaml, plan_json))
+    ANDES_STAGE_4(stageInputs(ch_info, 4, ch_outputs, cohort_yaml, plan_json, database, sdrfs))
     ch_outputs = ch_outputs.mix(ANDES_STAGE_4.out.outputs)
 
     emit:
@@ -128,10 +132,11 @@ def depthOf(String id, Map byId, Map memo, Set path) {
 
 /**
  * The inputs of the stage units at `depth`: each unit with the outputs of the units it
- * stages, as paths relative to the cohort root and the files in the same order. A unit is
- * emitted only once all of them have arrived, joined on unit id.
+ * stages, as paths relative to the cohort root and the files in the same order, then the
+ * database and the projects' SDRFs. A unit is emitted only once all of them have arrived,
+ * joined on unit id.
  */
-def stageInputs(info, int depth, outputs, cohort_yaml, plan_json) {
+def stageInputs(info, int depth, outputs, cohort_yaml, plan_json, database, sdrfs) {
     def ch_placed = outputs.map { unit, files ->
         def list = files instanceof List ? files : [files]
         [unit.id, unit.outputs.collect { rel ->
@@ -153,5 +158,9 @@ def stageInputs(info, int depth, outputs, cohort_yaml, plan_json) {
         }
         .combine(cohort_yaml)
         .combine(plan_json)
-        .map { unit, layout, files, config, plan -> [unit, config, plan, layout, files] }
+        .combine(database)
+        .combine(sdrfs)
+        .map { unit, layout, files, config, plan, fasta, projects, sdrfFiles ->
+            [unit, config, plan, layout, files, fasta, projects, sdrfFiles]
+        }
 }

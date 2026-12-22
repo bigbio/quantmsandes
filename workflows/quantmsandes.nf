@@ -38,22 +38,28 @@ workflow QUANTMSANDES {
     if( !params.root_folder || !params.database || !params.andes_index_cache_dir ) {
         error "Please provide --root_folder, --database and --andes_index_cache_dir"
     }
+    //
+    // The database and each project's SDRF are staged into every task that reads them.
+    //
+    def ch_database = channel.value(file(params.database, checkIfExists: true))
+    def ch_sdrfs = ch_samplesheet.map { input -> Sdrfs.read(input) }.first()
     COHORT_CONFIG(
         ch_samplesheet,
+        ch_sdrfs,
         params.root_folder,
-        params.database,
+        ch_database,
         params.andes_config ? file(params.andes_config, checkIfExists: true) : file('NO_FILE'),
         params.cohort_name,
         params.andes_index_cache_dir,
     )
-    COHORT_PLAN(COHORT_CONFIG.out.config)
+    COHORT_PLAN(COHORT_CONFIG.out.config, ch_sdrfs)
     def ch_plan = COHORT_PLAN.out.plan.map { plan ->
         Plan.checkGroups(plan)
         plan
     }
     def ch_units = ch_plan.flatMap { plan -> Plan.units(plan) }
-    COHORT(ch_units, COHORT_CONFIG.out.config.first(), ch_plan.first())
-    LOCALIZE(COHORT.out.outputs, ch_plan.first(), channel.value(file(params.database, checkIfExists: true)))
+    COHORT(ch_units, COHORT_CONFIG.out.config.first(), ch_plan.first(), ch_database, ch_sdrfs)
+    LOCALIZE(COHORT.out.outputs, ch_plan.first(), ch_database)
     def ch_multiqc_files = channel.empty()
 
     //

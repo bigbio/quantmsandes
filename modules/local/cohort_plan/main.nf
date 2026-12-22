@@ -4,18 +4,26 @@ process COHORT_PLAN {
 
     container "${params.andes_container ?: ''}"
 
+    // andes reads the SDRFs from the config's folder, the real one of a linked config, so the
+    // config and the SDRFs are copied into the task: planning then reads its own copies.
+    stageInMode 'copy'
+
     input:
     path config
+    tuple val(sdrf_projects), path(sdrfs, stageAs: 'sdrf_in*/*')
 
     output:
     path "plan.json", emit: plan
 
     script:
+    def place = Sdrfs.place(sdrf_projects, sdrfs)
     """
+    ${place}
     andes cohort plan ${config} --output plan.json
     """
 
     stub:
+    def place = Sdrfs.place(sdrf_projects, sdrfs)
     def units = [
         unit('search:stub', 'search', 'stub', [], ['runs/stub/stub.pin'] + ['ms1', 'ms2', 'quant'].collect { t -> "groups/lfq/quant/stub.${t}.parquet".toString() }),
         unit('rescore:lfq', 'rescore', null, ['search:stub'], ['target.psms.txt', 'decoy.psms.txt', 'weights.txt'].collect { t -> "groups/lfq/lfq.${t}".toString() }),
@@ -30,6 +38,7 @@ process COHORT_PLAN {
     ]
     def groups = [[name: 'lfq', kind: 'lfq', dir: 'groups/lfq']]
     """
+    ${place}
     cat <<'EOF' > plan.json
     ${groovy.json.JsonOutput.toJson([runs: runs, groups: groups, units: units])}
     EOF

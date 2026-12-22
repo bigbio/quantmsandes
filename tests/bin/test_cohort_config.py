@@ -94,3 +94,37 @@ def test_andes_config_must_be_a_mapping(tmp_path):
             )
         assert b"must be a YAML mapping" in err.value.stderr
         assert b"Traceback" not in err.value.stderr
+
+
+def test_sdrf_dir_names_the_staged_copies(tmp_path, monkeypatch):
+    (tmp_path / "sub").mkdir()
+    tsv = tmp_path / "cohort.tsv"
+    tsv.write_text("project\tsdrf\nPXD1\t/abs/a.sdrf.tsv\nPXD2\tsub/b.sdrf.tsv\n")
+    task = tmp_path / "task"
+    (task / "sdrf").mkdir(parents=True)
+    for p in ("PXD1", "PXD2"):
+        (task / "sdrf" / f"{p}.sdrf.tsv").write_text("source name\n")
+    monkeypatch.chdir(task)
+    cfg = run(tmp_path, "--input", str(tsv), "--sdrf-dir", "sdrf")
+    assert cfg["cohort"]["sdrfs"] == [
+        {"project": "PXD1", "sdrf": "sdrf/PXD1.sdrf.tsv"},
+        {"project": "PXD2", "sdrf": "sdrf/PXD2.sdrf.tsv"},
+    ]
+
+
+def test_sdrf_dir_without_a_project_fails(tmp_path, monkeypatch):
+    import pytest
+
+    sdrf = tmp_path / "PXD000001.sdrf.tsv"
+    sdrf.write_text("source name\n")
+    task = tmp_path / "task"
+    (task / "sdrf").mkdir(parents=True)
+    monkeypatch.chdir(task)
+    with pytest.raises(subprocess.CalledProcessError) as err:
+        subprocess.run(
+            [sys.executable, str(SCRIPT), "--input", str(sdrf), "--root-folder", "/r",
+             "--database", "/d", "--name", "n", "--index-cache-dir", "/c",
+             "--sdrf-dir", "sdrf", "--out", str(tmp_path / "o.yaml")],
+            check=True, capture_output=True,
+        )
+    assert b"PXD000001" in err.value.stderr and b"not staged" in err.value.stderr

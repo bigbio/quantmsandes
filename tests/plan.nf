@@ -10,3 +10,8 @@ def checkGroups(String path) {
 def planRuns(String path) {
     return Plan.runs(file(path))
 }
+
+def sdrfsOf(String path) {
+    def (projects, files) = Sdrfs.read(file(path))
+    return [projects, files.collect { f -> f.toString() }]
+}
