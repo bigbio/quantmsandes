@@ -56,6 +56,21 @@
                     "description": "Shared directory for andes index files (required).",
                     "fa_icon": "fas fa-folder"
                 },
+                "cohort_fdr": {
+                    "type": "string",
+                    "enum": ["pooled", "dataset"],
+                    "description": "How the cohort's PSMs are rescored: pooled (one rescoring per group) or dataset (one per dataset, then a cohort-level FDR). Default: andes' default (pooled).",
+                    "help_text": "With dataset, each project is rescored on its own and keeps its PSMs at q <= cohort_candidate_fdr; andes then sets one cohort-level FDR at peptide, site and protein level, and writes the QPX views of each project. Written to cohort.fdr of the andes config.",
+                    "fa_icon": "fas fa-filter"
+                },
+                "cohort_candidate_fdr": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "description": "PSM q-value cut of each dataset when cohort_fdr is dataset. Default: andes' default (0.05).",
+                    "help_text": "Written to cohort.candidate_fdr of the andes config.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
                 "andes_container": {
                     "type": "string",
                     "description": "andes container image.",

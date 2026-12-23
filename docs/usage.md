@@ -18,6 +18,8 @@ or more projects described by SDRF files. Cohort mode requires an andes build th
 | `--andes_config` | no | andes YAML with search, rescoring, quantification and cohort settings (`cohort.overrides`, `cohort.exclude`). Pipeline parameters take precedence. |
 | `--andes_index_cache_dir` | yes | Directory shared by all tasks for andes index files. |
 | `--cohort_name` | no | Name of the cohort (default `cohort`). |
+| `--cohort_fdr` | no | `pooled` or `dataset`: how the cohort's PSMs are rescored (default: andes' default, `pooled`). See [Dataset-level FDR](#dataset-level-fdr). |
+| `--cohort_candidate_fdr` | no | PSM q-value cut of each dataset with `--cohort_fdr dataset` (default: andes' default, 0.05). |
 | `--andes_container`, `--onsite_container`, `--trfp_container` | per profile | Images for andes, onsite and ThermoRawFileParser. |
 | `--search_runs_per_task` | no | Number of andes searches run at once in one task (default 1). See [Several searches per task](#several-searches-per-task). |
 | `--search_threads_per_run`, `--search_memory_gb_per_run` | no | Threads and memory (GB) of each search in a task of several searches (default: the plan's). |
@@ -80,6 +82,16 @@ The first search of each group still runs alone, before the others, since it wri
 group's index cache. A search that fails in a task of several does not fail the others: the
 task lists it in `failed.txt`, and the pipeline searches that run again alone, with the plan's
 threads and memory and the usual retries.
+
+### Dataset-level FDR
+
+By default andes rescores all projects of a group together. With `--cohort_fdr dataset`, each
+project is rescored on its own and keeps its PSMs at q <= `--cohort_candidate_fdr`; andes then
+sets one cohort-level FDR over all of them, at peptide, site and protein level, while
+quantification stays per project. The output then holds, for each project,
+`groups/<group>/<project>/qpx/`, plus `groups/<group>/<group>.cohort.fdr.tsv` with the counts
+of the cohort FDR. Site localization reads the PSMs each project keeps at the cohort FDR.
+Dataset mode needs an andes with `andes cohort fdr`.
 
 This will launch the pipeline with the chosen configuration profile. See below for more information about profiles.
 

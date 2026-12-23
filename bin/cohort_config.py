@@ -90,6 +90,10 @@ def build(args):
         "index_cache_dir": args.index_cache_dir,
         "sdrfs": read_sdrfs(args.input),
     }
+    if args.cohort_fdr is not None:
+        cohort_params["fdr"] = args.cohort_fdr
+    if args.cohort_candidate_fdr is not None:
+        cohort_params["candidate_fdr"] = args.cohort_candidate_fdr
     if args.sdrf_dir:
         cohort_params["sdrfs"] = staged_sdrfs(cohort_params["sdrfs"], args.sdrf_dir)
     params = {"io": {"database": args.database}, "cohort": cohort_params}
@@ -114,6 +118,12 @@ def main(argv=None):
         help="folder holding each project's SDRF as <project>.sdrf.tsv; the config names "
         "them there, relative to its own folder when the folder is relative",
     )
+    ap.add_argument(
+        "--cohort-fdr",
+        choices=["pooled", "dataset"],
+        help="cohort.fdr: one rescoring of the whole group, or one per dataset with a cohort-level FDR",
+    )
+    ap.add_argument("--cohort-candidate-fdr", type=float, help="cohort.candidate_fdr: PSM q cut of each dataset")
     ap.add_argument("--out", required=True)
     args = ap.parse_args(argv)
     with open(args.out, "w") as fh:

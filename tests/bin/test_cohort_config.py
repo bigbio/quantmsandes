@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -128,3 +129,37 @@ def test_sdrf_dir_without_a_project_fails(tmp_path, monkeypatch):
             check=True, capture_output=True,
         )
     assert b"PXD000001" in err.value.stderr and b"not staged" in err.value.stderr
+
+
+def sdrf_file(tmp_path):
+    sdrf = tmp_path / "PXD000001.sdrf.tsv"
+    sdrf.write_text("source name\n")
+    return sdrf
+
+
+def test_cohort_fdr_params_reach_the_config(tmp_path):
+    cfg = run(tmp_path, "--input", str(sdrf_file(tmp_path)), "--cohort-fdr", "dataset", "--cohort-candidate-fdr", "0.04")
+    assert cfg["cohort"]["fdr"] == "dataset"
+    assert cfg["cohort"]["candidate_fdr"] == 0.04
+
+
+def test_unset_fdr_params_write_nothing(tmp_path):
+    cfg = run(tmp_path, "--input", str(sdrf_file(tmp_path)))
+    assert "fdr" not in cfg["cohort"] and "candidate_fdr" not in cfg["cohort"]
+
+
+def test_param_beats_andes_config(tmp_path):
+    andes = tmp_path / "andes.yaml"
+    andes.write_text("cohort:\n  fdr: pooled\n  candidate_fdr: 0.05\n")
+    cfg = run(tmp_path, "--input", str(sdrf_file(tmp_path)), "--andes-config", str(andes), "--cohort-fdr", "dataset")
+    assert cfg["cohort"]["fdr"] == "dataset"
+    assert cfg["cohort"]["candidate_fdr"] == 0.05
+
+
+def test_schema_constrains_the_fdr_params():
+    schema = json.loads((SCRIPT.parents[1] / "nextflow_schema.json").read_text())
+    props = {k: v for d in schema["$defs"].values() for k, v in d.get("properties", {}).items()}
+    assert props["cohort_fdr"]["enum"] == ["pooled", "dataset"]
+    assert props["cohort_candidate_fdr"]["type"] == "number"
+    assert props["cohort_candidate_fdr"]["exclusiveMinimum"] == 0
+    assert props["cohort_candidate_fdr"]["maximum"] == 1

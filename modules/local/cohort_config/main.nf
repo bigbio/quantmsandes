@@ -22,6 +22,10 @@ process COHORT_CONFIG {
     script:
     def config_arg = andes_config.name != 'NO_FILE' ? "--andes-config ${andes_config}" : ''
     def place = Sdrfs.place(sdrf_projects, sdrfs)
+    def fdr_args = [
+        params.cohort_fdr ? "--cohort-fdr '${params.cohort_fdr}'" : '',
+        params.cohort_candidate_fdr != null ? "--cohort-candidate-fdr ${params.cohort_candidate_fdr}" : '',
+    ].findAll { a -> a }.join(' ')
     """
     ${place}
     cohort_config.py \\
@@ -30,6 +34,7 @@ process COHORT_CONFIG {
         --root-folder '${root_folder}' \\
         --database '${database}' \\
         ${config_arg} \\
+        ${fdr_args} \\
         --name '${name}' \\
         --index-cache-dir '${index_cache_dir}' \\
         --out cohort.yaml
