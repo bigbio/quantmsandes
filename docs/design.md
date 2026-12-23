@@ -52,7 +52,7 @@ flowchart TD
 | ---- | ---- | ----- |
 | Config | `COHORT_CONFIG` | `cohort_config.py` merges the user's andes YAML with the pipeline parameters (parameters win) into `cohort.yaml`. |
 | Plan | `COHORT_PLAN` | `andes cohort plan` writes `plan.json`: runs, groups and units with `needs`, `outputs` and a `size` (threads, memory). |
-| Search | `ANDES_SEARCH` | One task per run. The first search of a group runs alone and writes the group's index cache; the group's other searches start after it and read the cache. |
+| Search | `ANDES_SEARCH` | One task per run. The first search of a group runs alone and writes the group's index cache; the group's other searches start after it and read the cache. With `--search_runs_per_task` above 1, those other searches run several per `ANDES_SEARCH_MANY` task, each as its own andes process; a run that fails there is searched again alone. |
 | Group stages | `ANDES_STAGE` | One task per unit after a search: rescore, library, extract (per run), then `lfq-finalize` or `tmt-finalize`. A unit starts when every unit it needs has emitted its outputs; it is given only those outputs, placed at their plan paths. The chain is at most four stages deep. |
 | Site localization | `DOWNSTREAM`, `SITE_INPUTS`, `MS2_MZML`, `ONSITE`, `SITES` | See section 4. |
 | Report | `MULTIQC` | Software versions and parameters. |
@@ -90,6 +90,8 @@ Bioinformatics 2015, doi:10.1093/bioinformatics/btu788.
 | `--andes_index_cache_dir` | Index cache shared by all tasks. |
 | `--cohort_name` | Cohort name. |
 | `--andes_container`, `--onsite_container`, `--trfp_container` | Images for andes, onsite, ThermoRawFileParser. |
+| `--search_runs_per_task` | Searches run at once in one task (default 1: one task per search). |
+| `--search_threads_per_run`, `--search_memory_gb_per_run` | Threads and memory of each search in a task of several (default: the plan's). |
 
 ## 6. Outputs
 
@@ -108,7 +110,7 @@ The andes protein intensities are not for analysis. Quantities come from
 
 | Process | Image |
 | ------- | ----- |
-| `COHORT_PLAN`, `ANDES_SEARCH`, `ANDES_STAGE` | `--andes_container` |
+| `COHORT_PLAN`, `ANDES_SEARCH`, `ANDES_SEARCH_MANY`, `ANDES_STAGE` | `--andes_container` |
 | `COHORT_CONFIG` | sdrf-pipelines (biocontainers) |
 | `DOWNSTREAM`, `SITE_INPUTS`, `SITES` | quantms-utils (biocontainers) |
 | `MS2_MZML` | `--trfp_container` |
