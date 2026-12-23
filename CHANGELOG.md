@@ -13,6 +13,7 @@ Initial release of bigbio/quantmsandes, created with the [nf-core](https://nf-co
 - QPX feature and protein-group parquet per group under `groups/<g>/qpx/`.
 - Site localization with onsite (LucXor) for phospho (STY), acetyl (K) and GG (K), written to `groups/<g>/sites/UNIMOD_<n>.tsv`.
 - The protein database and each project's SDRF are staged into the tasks that read them (`andes cohort search --database`, `andes cohort stage --database --sdrf <project>=sdrf/<project>.sdrf.tsv`); planning reads its own copies of the config and the SDRFs. Requires an andes build with these flags.
+- Dataset-level cohort FDR: `--cohort_fdr dataset` (and `--cohort_candidate_fdr`) rescores each project of a TMT group on its own, then andes sets one cohort-level FDR; site localization reads the cohort-accepted PSMs of every project, and each project's QPX views are written under `groups/<g>/<p>/qpx/`. Requires an andes build with `andes cohort fdr`.
 - Parameters `--root_folder`, `--database`, `--andes_config`, `--cohort_name`, `--andes_index_cache_dir`, `--andes_container`, `--onsite_container`, `--trfp_container`; a `slurm` profile (SLURM with Singularity).
 
 ### `Fixed`

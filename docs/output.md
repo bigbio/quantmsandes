@@ -16,6 +16,8 @@ All paths are relative to `--outdir`.
 | `plan.json` | The cohort plan: runs, groups and units with their needs and outputs. |
 | `downstream.json` | Site PTMs found per group and the runs that carry them. TMT groups carry `label_swap`. |
 | `groups/<g>/qpx/` | QPX feature and protein-group parquet of group `<g>`, from `lfq-finalize` or `tmt-finalize`. |
+| `groups/<g>/<p>/qpx/` | With `--cohort_fdr dataset`: QPX feature and protein-group parquet of project `<p>` of group `<g>`, against the group's protein groups. |
+| `groups/<g>/<g>.cohort.fdr.tsv` | With `--cohort_fdr dataset`: per enrichment class and subgroup, the projects, target and decoy peptidoforms, and those accepted at the cohort FDR. |
 | `groups/<g>/onsite/<run>.UNIMOD_<n>.psm.parquet` | Per-run onsite PSM table of a site PTM: LucXor scores and local FLR. |
 | `groups/<g>/sites/UNIMOD_<n>.tsv` | Localized sites of a PTM: protein, residue, position, PSMs and studies. A PSM counts at LucXor local FLR <= 0.01. |
 | `multiqc/` | MultiQC report (below). |
