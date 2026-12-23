@@ -1,0 +1,186 @@
+{
+ "units": [
+  {
+   "id": "search:g1",
+   "kind": "search",
+   "group": "tmt",
+   "run": "g1",
+   "needs": [],
+   "outputs": [
+    "runs/g1/g1.pin",
+    "runs/g1/g1.tmt.parquet",
+    ".done/search:g1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:p1",
+   "kind": "search",
+   "group": "tmt",
+   "run": "p1",
+   "needs": [],
+   "outputs": [
+    "runs/p1/p1.pin",
+    "runs/p1/p1.tmt.parquet",
+    ".done/search:p1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "rescore:tmt.G",
+   "kind": "rescore",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "search:g1"
+   ],
+   "outputs": [
+    "groups/tmt/G/G.target.psms.txt",
+    "groups/tmt/G/G.decoy.psms.txt",
+    "groups/tmt/G/G.weights.txt",
+    ".done/rescore:tmt.G"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": [],
+   "project": "G"
+  },
+  {
+   "id": "rescore:tmt.P",
+   "kind": "rescore",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "search:p1"
+   ],
+   "outputs": [
+    "groups/tmt/P/P.target.psms.txt",
+    "groups/tmt/P/P.decoy.psms.txt",
+    "groups/tmt/P/P.weights.txt",
+    ".done/rescore:tmt.P"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": [],
+   "project": "P"
+  },
+  {
+   "id": "cohort-fdr:tmt",
+   "kind": "cohort-fdr",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "rescore:tmt.G",
+    "rescore:tmt.P"
+   ],
+   "outputs": [
+    "groups/tmt/G/G.cohort.target.psms.txt",
+    "groups/tmt/G/G.cohort.decoy.psms.txt",
+    "groups/tmt/P/P.cohort.target.psms.txt",
+    "groups/tmt/P/P.cohort.decoy.psms.txt",
+    "groups/tmt/tmt.cohort.fdr.tsv",
+    ".done/cohort-fdr:tmt"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "tmt-finalize:tmt",
+   "kind": "tmt-finalize",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "cohort-fdr:tmt"
+   ],
+   "outputs": [
+    "groups/tmt/G/G.tmt.parquet",
+    "groups/tmt/P/P.tmt.parquet",
+    "groups/tmt/G/qpx/quantms.feature.parquet",
+    "groups/tmt/G/qpx/quantms.pg.parquet",
+    "groups/tmt/P/qpx/quantms.feature.parquet",
+    "groups/tmt/P/qpx/quantms.pg.parquet",
+    ".done/tmt-finalize:tmt"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  }
+ ],
+ "runs": [
+  {
+   "run": "g1",
+   "project": "G",
+   "file": "/data/raw/g1.raw",
+   "dir": "runs/g1",
+   "stage_as": "g1.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C), TMTpro (K), TMTpro (N-term)",
+    "--variable-mods",
+    "Oxidation (M)"
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)",
+     "TMTpro (K)",
+     "TMTpro (N-term)"
+    ],
+    "variable": [
+     "Oxidation (M)"
+    ]
+   }
+  },
+  {
+   "run": "p1",
+   "project": "P",
+   "file": "/data/raw/p1.raw",
+   "dir": "runs/p1",
+   "stage_as": "p1.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C), TMTpro (K), TMTpro (N-term)",
+    "--variable-mods",
+    "Oxidation (M), Phospho (STY)"
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)",
+     "TMTpro (K)",
+     "TMTpro (N-term)"
+    ],
+    "variable": [
+     "Oxidation (M)",
+     "Phospho (STY)"
+    ]
+   }
+  }
+ ],
+ "groups": [
+  {
+   "name": "tmt",
+   "kind": "tmt",
+   "dir": "groups/tmt"
+  }
+ ]
+}

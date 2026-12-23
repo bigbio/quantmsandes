@@ -7,7 +7,7 @@ FLR and is unambiguous. onsite writes no FLR when the PTM sites can only be on t
 PSM has, so a PSM without FLR counts only when every candidate of the PTM on the PTM's residues is
 `assigned` (no unassigned alternative position); with an unassigned alternative it is skipped. Its
 sites are the candidates of the PTM with `assigned` true on one of the PTM's residues. The
-proteins of a PSM come from the group's PSM file (row `feature_id`, see site_inputs.py); a site's
+proteins of a PSM come from the group's PSM files (row `feature_id` across them, see site_inputs.py); a site's
 protein position is the first exact match of the peptide in the FASTA protein plus its position in
 the peptide. Writes one row per (protein, residue, position) with the number of PSMs and of
 distinct studies (the plan runs' projects).
@@ -44,14 +44,17 @@ def read_fasta(path):
     return proteins
 
 
-def read_proteins(path):
-    """The protein ids of each row of the PSM file, by 0-based row."""
-    with open(path) as fh:
-        header = fh.readline().rstrip("\n").split("\t")
-        if "proteinIds" not in header:
-            sys.exit(f"sites.py: {path}: no proteinIds column")
-        first = header.index("proteinIds")
-        return [[p for p in line.rstrip("\n").split("\t")[first:] if p] for line in fh]
+def read_proteins(paths):
+    """The protein ids of each row of the PSM files, read one after the other, by 0-based row."""
+    proteins = []
+    for path in paths:
+        with open(path) as fh:
+            header = fh.readline().rstrip("\n").split("\t")
+            if "proteinIds" not in header:
+                sys.exit(f"sites.py: {path}: no proteinIds column")
+            first = header.index("proteinIds")
+            proteins.extend([p for p in line.rstrip("\n").split("\t")[first:] if p] for line in fh)
+    return proteins
 
 
 def local_flr(candidates, ptm):
@@ -75,7 +78,8 @@ def unambiguous(candidates, ptm, residues):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--onsite", nargs="*", default=[], help="onsite output PSM tables of the group")
-    parser.add_argument("--psms", required=True, help="the group's <group>.target.psms.txt")
+    parser.add_argument("--psms", nargs="+", required=True,
+                        help="the PSM files given to site_inputs.py, in the same order")
     parser.add_argument("--fasta", required=True, help="protein database")
     parser.add_argument("--plan", required=True, help="andes cohort plan.json (run projects)")
     parser.add_argument("--ptm", required=True, help="Unimod accession, e.g. UNIMOD:21")

@@ -138,4 +138,52 @@ nextflow_workflow {
             assert resumed.findAll { _id, t -> t.status == 'CACHED' }.size() == 9
         }
     }
+
+    test("dataset-FDR group: per-project rescores, the cohort FDR, one finalize, per-project QPX published - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                input[0] = channel.fromList(Plan.units(file("\${projectDir}/tests/data/plan-dataset.json")))
+                input[1] = channel.value(file("\${projectDir}/tests/data/cohort.yaml"))
+                input[2] = channel.value(file("\${projectDir}/tests/data/plan-dataset.json"))
+                input[3] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                def sdrf = file("\${projectDir}/tests/data/PXD000001.sdrf.tsv")
+                input[4] = channel.value([['G', 'P'], [sdrf, sdrf]])
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            def lines = new File("${launchDir}/meta/trace.csv").readLines()
+            def header = lines[0].split('\t') as List
+            def tasks = lines.drop(1)
+                .collect { l -> [header, l.split('\t') as List].transpose().collectEntries() }
+                .collectEntries { t ->
+                    [((t.name =~ /\((.*)\)$/)[0][1]): [status: t.status, submit: t.submit as long, complete: (t.complete ?: '0') as long]]
+                }
+            assert tasks.keySet() == ['search:g1', 'search:p1', 'rescore:tmt.G', 'rescore:tmt.P', 'cohort-fdr:tmt', 'tmt-finalize:tmt'] as Set
+            assert tasks.values().every { t -> t.status == 'COMPLETED' }
+            def after = { String later, List<String> earlier ->
+                earlier.every { e -> tasks[later].submit >= tasks[e].complete }
+            }
+            assert after('rescore:tmt.G', ['search:g1'])
+            assert after('rescore:tmt.P', ['search:p1'])
+            assert after('cohort-fdr:tmt', ['rescore:tmt.G', 'rescore:tmt.P'])
+            assert after('tmt-finalize:tmt', ['cohort-fdr:tmt'])
+
+            assert file("$outputDir/groups/tmt/G/qpx/quantms.pg.parquet").exists()
+            assert file("$outputDir/groups/tmt/P/qpx/quantms.feature.parquet").exists()
+            assert file("$outputDir/groups/tmt/tmt.cohort.fdr.tsv").exists()
+            assert !file("$outputDir/groups/tmt/G/G.cohort.target.psms.txt").exists()
+            assert !file("$outputDir/groups/tmt/G/G.tmt.parquet").exists()
+        }
+    }
 }

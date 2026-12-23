@@ -19,20 +19,20 @@ workflow LOCALIZE {
 
     main:
     DOWNSTREAM(plan_json)
-    def ch_entries = DOWNSTREAM.out.json.flatMap { json -> new groovy.json.JsonSlurper().parse(json.toFile()).onsite }
+    // Plain maps: the parser's lazy maps are not safe to read from two operators at once.
+    def ch_entries = DOWNSTREAM.out.json.flatMap { json ->
+        new groovy.json.JsonSlurper().parse(json.toFile()).onsite.collect { e -> e.collectEntries { k, v -> [k, v] } }
+    }
 
     //
-    // The group's pooled PSM file, emitted once its finalize unit has finished.
+    // The group's PSM files, emitted once its finalize unit has finished: the pooled
+    // rescore's <group>.target.psms.txt, or, in a group whose plan has a cohort-fdr unit
+    // (dataset-level FDR), that unit's cohort-accepted PSMs of every project.
     //
+    def ch_dataset = plan_json.map { plan -> [groups: datasetGroups(plan)] }
     def ch_psms = outputs
-        .filter { unit, _files -> unit.kind == 'rescore' }
-        .map { unit, files ->
-            def found = asList(files).find { f -> f.name == "${unit.group}.target.psms.txt" }
-            if (found == null) {
-                error("Plan unit ${unit.id} finished without ${unit.group}.target.psms.txt")
-            }
-            [unit.group, found]
-        }
+        .combine(ch_dataset)
+        .flatMap { unit, files, mode -> psmFiles(unit, asList(files), mode.groups.contains(unit.group)) }
     def ch_finalized = outputs
         .filter { unit, _files -> unit.kind.endsWith('finalize') }
         .map { unit, _files -> [unit.group, true] }
@@ -80,6 +80,34 @@ workflow LOCALIZE {
     downstream = DOWNSTREAM.out.json // channel: downstream.json
     onsite     = ONSITE.out.psms     // channel: [ meta, onsite PSM table ] per run and PTM
     sites      = SITES.out.sites     // channel: [ entry, sites TSV ] per group and PTM
+}
+
+/** The groups of plan.json `plan` with a cohort-fdr unit: their FDR is set per dataset. */
+def datasetGroups(plan) {
+    return Plan.units(plan).findAll { u -> u.kind == 'cohort-fdr' }.collect { u -> u.group } as Set
+}
+
+/**
+ * The PSM files that unit `unit` gives its group, as [group, [files]] when it is the source of
+ * the group's PSMs: the rescore unit of a pooled group, or the cohort-fdr unit of a group whose
+ * FDR is set per dataset (`dataset`).
+ */
+def psmFiles(Map unit, List files, boolean dataset) {
+    if (!dataset && unit.kind == 'rescore') {
+        def found = files.find { f -> f.name == "${unit.group}.target.psms.txt" }
+        if (found == null) {
+            error("Plan unit ${unit.id} finished without ${unit.group}.target.psms.txt")
+        }
+        return [[unit.group, [found]]]
+    }
+    if (dataset && unit.kind == 'cohort-fdr') {
+        def found = files.findAll { f -> f.name.endsWith('.cohort.target.psms.txt') }.sort { f -> f.name }
+        if (found.isEmpty()) {
+            error("Plan unit ${unit.id} finished without a .cohort.target.psms.txt file")
+        }
+        return [[unit.group, found]]
+    }
+    return []
 }
 
 /** The key of a group and PTM. */

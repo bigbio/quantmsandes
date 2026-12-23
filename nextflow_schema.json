@@ -56,6 +56,21 @@
                     "description": "Shared directory for andes index files (required).",
                     "fa_icon": "fas fa-folder"
                 },
+                "cohort_fdr": {
+                    "type": "string",
+                    "enum": ["pooled", "dataset"],
+                    "description": "How the cohort's PSMs are rescored: pooled (one rescoring per group) or dataset (one per dataset, then a cohort-level FDR). Default: andes' default (pooled).",
+                    "help_text": "With dataset, each project is rescored on its own and keeps its PSMs at q <= cohort_candidate_fdr; andes then sets one cohort-level FDR at peptide level (per enrichment class) and at protein level, and writes the QPX views of each project. Written to cohort.fdr of the andes config.",
+                    "fa_icon": "fas fa-filter"
+                },
+                "cohort_candidate_fdr": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "description": "PSM q-value cut of each dataset when cohort_fdr is dataset. Default: andes' default (0.05).",
+                    "help_text": "Written to cohort.candidate_fdr of the andes config.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
                 "andes_container": {
                     "type": "string",
                     "description": "andes container image.",
@@ -88,6 +103,37 @@
                     "type": "string",
                     "description": "MultiQC report title. Printed as page header, used for filename if not otherwise specified.",
                     "fa_icon": "fas fa-file-signature"
+                }
+            }
+        },
+        "search_options": {
+            "title": "Search options",
+            "type": "object",
+            "fa_icon": "fas fa-search",
+            "description": "How the andes searches of a cohort are packed into tasks.",
+            "properties": {
+                "search_runs_per_task": {
+                    "type": ["integer", "string"],
+                    "pattern": "^[1-9][0-9]*$",
+                    "default": 1,
+                    "minimum": 1,
+                    "description": "Number of andes searches run at once in one task.",
+                    "help_text": "Above 1, the searches of a group after its first one are run that many per task, each as its own andes process with its own threads and log; the task asks for the sum of their threads and memory. A search that fails in such a task is searched again alone, with the plan's threads and memory and the usual retries. The first search of each group always runs alone, since it writes the group's index cache.",
+                    "fa_icon": "fas fa-layer-group"
+                },
+                "search_threads_per_run": {
+                    "type": ["integer", "string"],
+                    "pattern": "^[1-9][0-9]*$",
+                    "minimum": 1,
+                    "description": "Threads of each search in a task of several searches (default: the plan's threads).",
+                    "fa_icon": "fas fa-microchip"
+                },
+                "search_memory_gb_per_run": {
+                    "type": ["integer", "string"],
+                    "pattern": "^[1-9][0-9]*$",
+                    "minimum": 1,
+                    "description": "Memory in GB of each search in a task of several searches (default: the plan's memory).",
+                    "fa_icon": "fas fa-memory"
                 }
             }
         },
@@ -255,6 +301,9 @@
     "allOf": [
         {
             "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/search_options"
         },
         {
             "$ref": "#/$defs/institutional_config_options"

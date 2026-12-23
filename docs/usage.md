@@ -18,7 +18,11 @@ or more projects described by SDRF files. Cohort mode requires an andes build th
 | `--andes_config` | no | andes YAML with search, rescoring, quantification and cohort settings (`cohort.overrides`, `cohort.exclude`). Pipeline parameters take precedence. |
 | `--andes_index_cache_dir` | yes | Directory shared by all tasks for andes index files. |
 | `--cohort_name` | no | Name of the cohort (default `cohort`). |
+| `--cohort_fdr` | no | `pooled` or `dataset`: how the cohort's PSMs are rescored (default: andes' default, `pooled`). See [Dataset-level FDR](#dataset-level-fdr). |
+| `--cohort_candidate_fdr` | no | PSM q-value cut of each dataset with `--cohort_fdr dataset` (default: andes' default, 0.05). |
 | `--andes_container`, `--onsite_container`, `--trfp_container` | per profile | Images for andes, onsite and ThermoRawFileParser. |
+| `--search_runs_per_task` | no | Number of andes searches run at once in one task (default 1). See [Several searches per task](#several-searches-per-task). |
+| `--search_threads_per_run`, `--search_memory_gb_per_run` | no | Threads and memory (GB) of each search in a task of several searches (default: the plan's). |
 
 A cohort TSV (tab-separated):
 
@@ -60,6 +64,35 @@ reads those staged copies. Two folders are still read by their paths and must be
 the tasks: `--root_folder`, which planning lists to find each run's spectrum file, and
 `--andes_index_cache_dir`, the index cache the searches share. Executors that cannot see
 them (for example cloud batch without a shared filesystem) are not supported yet.
+
+### Several searches per task
+
+By default each andes search is its own task, with the threads and memory the plan gives a
+search. With `--search_runs_per_task N` (N above 1), the searches of a group after its first
+one run N per task: each as its own `andes cohort search` process, all at once, with
+`--search_threads_per_run` threads each and its own log in `logs/<run>.log`. The task asks
+for N times the threads and N times `--search_memory_gb_per_run`. This fits several smaller
+searches on one node, for example 12 searches of 4 threads on a 48-core node:
+
+```bash
+--search_runs_per_task 12 --search_threads_per_run 4 --search_memory_gb_per_run 8
+```
+
+The first search of each group still runs alone, before the others, since it writes the
+group's index cache. A search that fails in a task of several does not fail the others: the
+task lists it in `failed.txt`, and the pipeline searches that run again alone, with the plan's
+threads and memory and the usual retries.
+
+### Dataset-level FDR
+
+By default andes rescores all projects of a group together. With `--cohort_fdr dataset`, each
+project is rescored on its own and keeps its PSMs at q <= `--cohort_candidate_fdr`; andes then
+sets one cohort-level FDR over all of them, at peptide level (per enrichment class) and at
+protein level, while quantification stays per project; site-level localization is not
+FDR-controlled at the cohort level. The output then holds, for each project,
+`groups/<group>/<project>/qpx/`, plus `groups/<group>/<group>.cohort.fdr.tsv` with the counts
+of the cohort FDR. Site localization reads the PSMs each project keeps at the cohort FDR.
+Dataset mode needs an andes with `andes cohort fdr`.
 
 This will launch the pipeline with the chosen configuration profile. See below for more information about profiles.
 
