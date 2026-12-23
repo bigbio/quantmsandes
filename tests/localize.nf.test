@@ -65,4 +65,158 @@ nextflow_workflow {
             assert workflow.out.sites.size() == 3
         }
     }
+
+    test("dataset group: site inputs get every project's cohort file - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-dataset.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                    .filter { u -> u.kind != 'search' }
+                    .map { u ->
+                        [u, u.outputs.collect { o ->
+                            def local = file("\${projectDir}/tests/data/localize/\${o.tokenize('/')[-1]}")
+                            local.exists() ? local : file("/finished/\${o}")
+                        }]
+                    }
+                input[1] = channel.value(plan)
+                input[2] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            def lines = new File("${launchDir}/meta/trace.csv").readLines()
+            def header = lines[0].split('\t') as List
+            def tasks = lines.drop(1).collect { l -> [header, l.split('\t') as List].transpose().collectEntries() }
+            def named = { String process ->
+                tasks.findAll { t -> t.name.contains(":${process} (") || t.name.startsWith("${process} (") }
+            }
+            def tags = { String process -> named(process).collect { t -> (t.name =~ /\((.*)\)$/)[0][1] } as Set }
+            def staged = { String process, String tag ->
+                def task = named(process).find { t -> t.name.endsWith("(${tag})") }
+                def (top, rest) = task.hash.tokenize('/')
+                def dir = new File("${launchDir}/work/${top}").listFiles().find { d -> d.name.startsWith(rest) }
+                def found = []
+                dir.eachFileRecurse { f -> if (f.name.endsWith('.psms.txt')) { found << f.name } }
+                found.sort()
+            }
+            assert tasks.every { t -> t.status == 'COMPLETED' }
+            assert tags('SITE_INPUTS') == ['tmt:UNIMOD:21'] as Set
+            assert staged('SITE_INPUTS', 'tmt:UNIMOD:21') == ['G.cohort.target.psms.txt', 'P.cohort.target.psms.txt']
+            assert staged('SITES', 'tmt:UNIMOD:21') == ['G.cohort.target.psms.txt', 'P.cohort.target.psms.txt']
+            assert tags('ONSITE') == ['p1:UNIMOD:21'] as Set
+            assert workflow.out.sites.size() == 1
+        }
+    }
+
+    test("dataset group without a site PTM emits nothing - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-dataset-global.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                    .filter { u -> u.kind != 'search' }
+                    .map { u ->
+                        [u, u.outputs.collect { o ->
+                            def local = file("\${projectDir}/tests/data/localize/\${o.tokenize('/')[-1]}")
+                            local.exists() ? local : file("/finished/\${o}")
+                        }]
+                    }
+                input[1] = channel.value(plan)
+                input[2] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            def lines = new File("${launchDir}/meta/trace.csv").readLines()
+            def header = lines[0].split('\t') as List
+            def tasks = lines.drop(1).collect { l -> [header, l.split('\t') as List].transpose().collectEntries() }
+            def named = { String process ->
+                tasks.findAll { t -> t.name.contains(":${process} (") || t.name.startsWith("${process} (") }
+            }
+            def tags = { String process -> named(process).collect { t -> (t.name =~ /\((.*)\)$/)[0][1] } as Set }
+            def staged = { String process, String tag ->
+                def task = named(process).find { t -> t.name.endsWith("(${tag})") }
+                def (top, rest) = task.hash.tokenize('/')
+                def dir = new File("${launchDir}/work/${top}").listFiles().find { d -> d.name.startsWith(rest) }
+                def found = []
+                dir.eachFileRecurse { f -> if (f.name.endsWith('.psms.txt')) { found << f.name } }
+                found.sort()
+            }
+            assert tasks.every { t -> t.status == 'COMPLETED' }
+            assert tags('SITE_INPUTS').isEmpty()
+            assert tags('SITES').isEmpty()
+            assert workflow.out.sites.size() == 0
+        }
+    }
+
+    test("pooled and dataset groups side by side - stub") {
+
+        options "-stub"
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                def plan = file("\${projectDir}/tests/data/plan-mixed.json")
+                input[0] = channel.fromList(Plan.units(plan))
+                    .filter { u -> u.kind != 'search' }
+                    .map { u ->
+                        [u, u.outputs.collect { o ->
+                            def local = file("\${projectDir}/tests/data/localize/\${o.tokenize('/')[-1]}")
+                            local.exists() ? local : file("/finished/\${o}")
+                        }]
+                    }
+                input[1] = channel.value(plan)
+                input[2] = channel.value(file("\${projectDir}/tests/data/test.fasta"))
+                """
+            }
+        }
+
+        then {
+            assert workflow.success
+
+            def lines = new File("${launchDir}/meta/trace.csv").readLines()
+            def header = lines[0].split('\t') as List
+            def tasks = lines.drop(1).collect { l -> [header, l.split('\t') as List].transpose().collectEntries() }
+            def named = { String process ->
+                tasks.findAll { t -> t.name.contains(":${process} (") || t.name.startsWith("${process} (") }
+            }
+            def tags = { String process -> named(process).collect { t -> (t.name =~ /\((.*)\)$/)[0][1] } as Set }
+            def staged = { String process, String tag ->
+                def task = named(process).find { t -> t.name.endsWith("(${tag})") }
+                def (top, rest) = task.hash.tokenize('/')
+                def dir = new File("${launchDir}/work/${top}").listFiles().find { d -> d.name.startsWith(rest) }
+                def found = []
+                dir.eachFileRecurse { f -> if (f.name.endsWith('.psms.txt')) { found << f.name } }
+                found.sort()
+            }
+            assert tasks.every { t -> t.status == 'COMPLETED' }
+            assert tags('SITE_INPUTS') == ['tmt:UNIMOD:21', 'lfq:UNIMOD:21', 'lfq:UNIMOD:121'] as Set
+            assert staged('SITE_INPUTS', 'tmt:UNIMOD:21') == ['G.cohort.target.psms.txt', 'P.cohort.target.psms.txt']
+            assert staged('SITE_INPUTS', 'lfq:UNIMOD:21') == ['lfq.target.psms.txt']
+            assert staged('SITE_INPUTS', 'lfq:UNIMOD:121') == ['lfq.target.psms.txt']
+            assert workflow.out.sites.size() == 3
+        }
+    }
 }

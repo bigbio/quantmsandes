@@ -8,7 +8,7 @@ process SITES {
         'biocontainers/quantms-utils:0.0.25--pyh106432d_0'}"
 
     input:
-    tuple val(entry), path(onsite, stageAs: 'onsite/*', arity: '0..*'), path(psms), path(fasta), path(plan_json)
+    tuple val(entry), path(onsite, stageAs: 'onsite/*', arity: '0..*'), path(psms, stageAs: 'psms*/*'), path(fasta), path(plan_json)
 
     output:
     tuple val(entry), path("groups/${entry.group}/sites/${entry.ptm.replace(':', '_')}.tsv"), emit: sites
