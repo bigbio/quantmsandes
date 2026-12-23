@@ -294,3 +294,19 @@ def test_repeated_psmids_are_only_checked_across_files():
         empty = Path(d) / "h.cohort.target.psms.txt"
         empty.write_text(HEADER)
         assert [i for i, _ in site_inputs.read_all([f, empty])] == [0, 1]
+
+
+def test_a_label_on_the_n_terminus_or_the_first_residue_reads_as_n_terminal():
+    """TMTpro on the N-terminus and TMTpro on a first S have one mass. Neither is the site PTM,
+    so the label is read as N-terminal; without a site PTM, or for the site PTM itself, the
+    delta stays ambiguous."""
+    m = site_inputs.search_mods(mods(["Carbamidomethyl (C)", "TMTpro (K)"],
+                                     ["TMTpro (N-term)", "TMTpro (S)", "Phospho (STY)"]))
+    proforma, _, sites = site_inputs.to_proforma("K.S+304.20715EPT+79.96633K+304.20715.A", "id", m,
+                                                 ptm="UNIMOD:21")
+    assert proforma == "[UNIMOD:2016]-SEPT[UNIMOD:21]K[UNIMOD:2016]"
+    assert sites == [(4, "T", "UNIMOD:21"), (5, "K", "UNIMOD:2016")]
+    with pytest.raises(ValueError, match="ambiguous"):
+        site_inputs.to_proforma("K.S+304.20715EPK+304.20715.A", "id", m)
+    with pytest.raises(ValueError, match="ambiguous"):
+        site_inputs.to_proforma("K.S+304.20715EPK+304.20715.A", "id", m, ptm="UNIMOD:2016")

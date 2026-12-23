@@ -100,8 +100,12 @@ def options(mods, aa, nterm):
     return on + ([] if any(m.fixed for m in on) else [None])
 
 
-def decompose(delta, aa, first, mods, psm_id):
-    """The (N-terminal mod, residue mod) whose masses sum to `delta` on residue `aa`."""
+def decompose(delta, aa, first, mods, psm_id, ptm=None):
+    """The (N-terminal mod, residue mod) whose masses sum to `delta` on residue `aa`.
+
+    When the sums that match are one modification read either as N-terminal or as on the
+    first residue, and it is not the site PTM `ptm`, the N-terminal reading is taken: the
+    choice moves no site. Without `ptm` such a delta is ambiguous."""
     nterms = options(mods, aa, True) if first else [None]
     found = {}
     for n in nterms:
@@ -116,18 +120,25 @@ def decompose(delta, aa, first, mods, psm_id):
     if not found:
         raise ValueError(f"unknown modification delta {delta:+.5f} on {aa} in PSM {psm_id} "
                          f"(search modifications: {labels})")
+    if len(found) > 1 and ptm is not None:
+        accessions = {tuple(sorted(a for a in key if a)) for key in found}
+        if len(accessions) == 1 and ptm not in next(iter(accessions)):
+            nterminal = [v for key, v in found.items() if key[0] is not None and key[1] is None]
+            if len(nterminal) == 1:
+                return nterminal[0]
     if len(found) > 1:
         raise ValueError(f"ambiguous modification delta {delta:+.5f} on {aa} in PSM {psm_id}: "
                          f"{len(found)} sums of the search modifications ({labels}) match")
     return next(iter(found.values()))
 
 
-def to_proforma(peptide, psm_id, mods):
+def to_proforma(peptide, psm_id, mods, ptm=None):
     """The ProForma peptidoform, the plain sequence and the residue modifications
     (1-based position, residue, accession) of an andes peptide such as `K.PEPS+79.96633K.A`.
 
     A delta follows the residue it modifies; on the first residue it may also hold the
-    N-terminal modification, summed with the residue's own.
+    N-terminal modification, summed with the residue's own. `ptm`, the site PTM, settles
+    a label that reads as N-terminal or on the first residue (see `decompose`).
     """
     m = FLANKED.match(peptide)
     core = m.group(1) if m else peptide
@@ -157,7 +168,7 @@ def to_proforma(peptide, psm_id, mods):
                                  f"delta, but the run searched {', '.join(fixed)} fixed on it")
             text.append(aa)
             continue
-        n, r = decompose(delta, aa, i == 0, mods, psm_id)
+        n, r = decompose(delta, aa, i == 0, mods, psm_id, ptm)
         if n is not None:
             nterm = n.accession
         if r is not None:
@@ -266,7 +277,7 @@ def main():
     for i, p in read_all(args.psms):
         if p["run"] not in runs or p["q"] > Q_VALUE_MAX:
             continue
-        peptidoform, sequence, sites = to_proforma(p["peptide"], p["psm_id"], mods[p["run"]])
+        peptidoform, sequence, sites = to_proforma(p["peptide"], p["psm_id"], mods[p["run"]], args.ptm)
         if not any(acc == args.ptm and aa in args.residues for _, aa, acc in sites):
             continue
         rows[p["run"]].append({
