@@ -236,7 +236,7 @@ def read_all(paths):
         n = 0
         for i, p in read_psms(path):
             if check:
-                if p["psm_id"] in seen:
+                if seen.get(p["psm_id"], path) != path:
                     raise ValueError(f"{p['psm_id']}: in {seen[p['psm_id']]} and {path}")
                 seen[p["psm_id"]] = path
             n = i + 1

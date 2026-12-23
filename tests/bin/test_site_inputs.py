@@ -291,3 +291,6 @@ def test_repeated_psmids_are_only_checked_across_files():
         row = psm("P.p1", 21, 4, 0.005, COHORT_PEPTIDE, "sp|P2|B")
         f.write_text(HEADER + row + row)
         assert [i for i, _ in site_inputs.read_all([f])] == [0, 1]
+        empty = Path(d) / "h.cohort.target.psms.txt"
+        empty.write_text(HEADER)
+        assert [i for i, _ in site_inputs.read_all([f, empty])] == [0, 1]
