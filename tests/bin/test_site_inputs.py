@@ -280,3 +280,14 @@ def test_repeated_psmid_fails(tmp_path):
     err = run_files(tmp_path, [g, p], plan, "UNIMOD:21", "STY", ["P.p1"], fails=True)
     assert "P.p1/controllerType=0 controllerNumber=1 scan=21_21_1: in" in err
     assert str(g) in err and str(p) in err
+
+
+def test_repeated_psmids_are_only_checked_across_files():
+    """One file is read as is: the PSMId check is between projects' files, so a large pooled file
+    does not hold all its PSMIds in memory."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "g.target.psms.txt"
+        row = psm("P.p1", 21, 4, 0.005, COHORT_PEPTIDE, "sp|P2|B")
+        f.write_text(HEADER + row + row)
+        assert [i for i, _ in site_inputs.read_all([f])] == [0, 1]

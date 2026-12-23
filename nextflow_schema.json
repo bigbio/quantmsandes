@@ -60,7 +60,7 @@
                     "type": "string",
                     "enum": ["pooled", "dataset"],
                     "description": "How the cohort's PSMs are rescored: pooled (one rescoring per group) or dataset (one per dataset, then a cohort-level FDR). Default: andes' default (pooled).",
-                    "help_text": "With dataset, each project is rescored on its own and keeps its PSMs at q <= cohort_candidate_fdr; andes then sets one cohort-level FDR at peptide, site and protein level, and writes the QPX views of each project. Written to cohort.fdr of the andes config.",
+                    "help_text": "With dataset, each project is rescored on its own and keeps its PSMs at q <= cohort_candidate_fdr; andes then sets one cohort-level FDR at peptide level (per enrichment class) and at protein level, and writes the QPX views of each project. Written to cohort.fdr of the andes config.",
                     "fa_icon": "fas fa-filter"
                 },
                 "cohort_candidate_fdr": {

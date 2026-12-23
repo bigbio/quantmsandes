@@ -87,8 +87,9 @@ threads and memory and the usual retries.
 
 By default andes rescores all projects of a group together. With `--cohort_fdr dataset`, each
 project is rescored on its own and keeps its PSMs at q <= `--cohort_candidate_fdr`; andes then
-sets one cohort-level FDR over all of them, at peptide, site and protein level, while
-quantification stays per project. The output then holds, for each project,
+sets one cohort-level FDR over all of them, at peptide level (per enrichment class) and at
+protein level, while quantification stays per project; site-level localization is not
+FDR-controlled at the cohort level. The output then holds, for each project,
 `groups/<group>/<project>/qpx/`, plus `groups/<group>/<group>.cohort.fdr.tsv` with the counts
 of the cohort FDR. Site localization reads the PSMs each project keeps at the cohort FDR.
 Dataset mode needs an andes with `andes cohort fdr`.

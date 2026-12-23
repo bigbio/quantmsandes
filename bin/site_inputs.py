@@ -227,15 +227,18 @@ def read_psms(path):
 
 
 def read_all(paths):
-    """Rows of the PSM files one after the other, numbered from 0 across all of them."""
+    """Rows of the PSM files one after the other, numbered from 0 across all of them. With
+    several files, a PSMId found in two of them is an error."""
+    check = len(paths) > 1
     seen = {}
     offset = 0
     for path in paths:
         n = 0
         for i, p in read_psms(path):
-            if p["psm_id"] in seen:
-                raise ValueError(f"{p['psm_id']}: in {seen[p['psm_id']]} and {path}")
-            seen[p["psm_id"]] = path
+            if check:
+                if p["psm_id"] in seen:
+                    raise ValueError(f"{p['psm_id']}: in {seen[p['psm_id']]} and {path}")
+                seen[p["psm_id"]] = path
             n = i + 1
             yield offset + i, p
         offset += n
