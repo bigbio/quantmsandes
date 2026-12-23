@@ -92,21 +92,26 @@ def search_mods(mods):
         [parse_mod(label, False) for label in mods["variable"]]
 
 
-def options(mods, aa, nterm):
+class AmbiguousDelta(ValueError):
+    """A delta that several sums of the search modifications explain."""
+
+
+def options(mods, aa, nterm, protein_nterm=True):
     """The modifications one slot of residue `aa` may carry: the residue slot, or the N-terminal
     slot of the first residue. A fixed modification is the default; a variable one replaces it;
-    the slot may stay empty only without a fixed modification."""
-    on = [m for m in mods if m.nterm == nterm and m.on(aa)]
+    the slot may stay empty only without a fixed modification. A protein N-terminal
+    modification is left out of a peptide that is not at the protein N-terminus."""
+    on = [m for m in mods if m.nterm == nterm and m.on(aa) and (protein_nterm or not m.protein)]
     return on + ([] if any(m.fixed for m in on) else [None])
 
 
-def decompose(delta, aa, first, mods, psm_id, ptm=None):
+def decompose(delta, aa, first, mods, psm_id, ptm=None, protein_nterm=True):
     """The (N-terminal mod, residue mod) whose masses sum to `delta` on residue `aa`.
 
     When the sums that match are one modification read either as N-terminal or as on the
     first residue, and it is not the site PTM `ptm`, the N-terminal reading is taken: the
     choice moves no site. Without `ptm` such a delta is ambiguous."""
-    nterms = options(mods, aa, True) if first else [None]
+    nterms = options(mods, aa, True, protein_nterm) if first else [None]
     found = {}
     for n in nterms:
         for r in options(mods, aa, False):
@@ -127,7 +132,7 @@ def decompose(delta, aa, first, mods, psm_id, ptm=None):
             if len(nterminal) == 1:
                 return nterminal[0]
     if len(found) > 1:
-        raise ValueError(f"ambiguous modification delta {delta:+.5f} on {aa} in PSM {psm_id}: "
+        raise AmbiguousDelta(f"ambiguous modification delta {delta:+.5f} on {aa} in PSM {psm_id}: "
                          f"{len(found)} sums of the search modifications ({labels}) match")
     return next(iter(found.values()))
 
@@ -138,10 +143,13 @@ def to_proforma(peptide, psm_id, mods, ptm=None):
 
     A delta follows the residue it modifies; on the first residue it may also hold the
     N-terminal modification, summed with the residue's own. `ptm`, the site PTM, settles
-    a label that reads as N-terminal or on the first residue (see `decompose`).
+    a label that reads as N-terminal or on the first residue (see `decompose`). A peptide
+    whose preceding residue is not M, `-` or `_` is not at the protein N-terminus and takes
+    no protein N-terminal modification.
     """
     m = FLANKED.match(peptide)
     core = m.group(1) if m else peptide
+    protein_nterm = not m or peptide[0] in "-_M"
     residues = []
     pos = 0
     for tok in TOKEN.finditer(core):
@@ -168,7 +176,7 @@ def to_proforma(peptide, psm_id, mods, ptm=None):
                                  f"delta, but the run searched {', '.join(fixed)} fixed on it")
             text.append(aa)
             continue
-        n, r = decompose(delta, aa, i == 0, mods, psm_id, ptm)
+        n, r = decompose(delta, aa, i == 0, mods, psm_id, ptm, protein_nterm)
         if n is not None:
             nterm = n.accession
         if r is not None:
@@ -274,10 +282,15 @@ def main():
         raise ValueError(f"run(s) not in the plan: {', '.join(missing)}")
     mods = {run: search_mods(run_mods(plan_runs[run])) for run in runs}
     rows = defaultdict(list)
+    ambiguous = 0
     for i, p in read_all(args.psms):
         if p["run"] not in runs or p["q"] > Q_VALUE_MAX:
             continue
-        peptidoform, sequence, sites = to_proforma(p["peptide"], p["psm_id"], mods[p["run"]], args.ptm)
+        try:
+            peptidoform, sequence, sites = to_proforma(p["peptide"], p["psm_id"], mods[p["run"]], args.ptm)
+        except AmbiguousDelta:
+            ambiguous += 1
+            continue
         if not any(acc == args.ptm and aa in args.residues for _, aa, acc in sites):
             continue
         rows[p["run"]].append({
@@ -300,7 +313,8 @@ def main():
             pq.write_table(pa.Table.from_pylist(rows[run], schema=SCHEMA), out / f"{run}.psm.parquet")
     written = sum(1 for r in args.runs if rows[r])
     print(f"site_inputs.py: {sum(len(v) for v in rows.values())} {args.ptm} PSM(s) in {written} of "
-          f"{len(runs)} run(s)", file=sys.stderr)
+          f"{len(runs)} run(s); {ambiguous} PSM(s) left out with a delta several sums of the search "
+          f"modifications explain", file=sys.stderr)
 
 
 if __name__ == "__main__":
