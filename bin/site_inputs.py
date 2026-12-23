@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Write the onsite PSM tables of a group: one `<run>.psm.parquet` per listed run.
 
-Reads the group's pooled andes PSM file (`<group>.target.psms.txt`) and keeps the target PSMs
+Reads the group's andes PSM files and keeps the target PSMs
 with q-value <= 0.01 that carry the PTM on one of its residues. Peptides become ProForma with
 Unimod accessions; each delta is split into the run's own search modifications (the run's
 `mods` in plan.json). The charge is the file's `charge` column; the scan is the field after
 the spectrum title in the PSMId (`<run>/<title>_<scan>_<rank>`, `_<row>` appended when the
-spectrum gave several rows). `feature_id` is the PSM's 0-based row in the PSM file, so later
-steps can find its proteins there. A run without such a PSM gets no table: onsite refuses a
+spectrum gave several rows). `feature_id` is the PSM's 0-based row in the PSM files read one
+after the other in the order given, so later steps can find its proteins there. A run without such a PSM gets no table: onsite refuses a
 run with no rows.
 """
 
@@ -226,9 +226,25 @@ def read_psms(path):
             }
 
 
+def read_all(paths):
+    """Rows of the PSM files one after the other, numbered from 0 across all of them."""
+    seen = {}
+    offset = 0
+    for path in paths:
+        n = 0
+        for i, p in read_psms(path):
+            if p["psm_id"] in seen:
+                raise ValueError(f"{p['psm_id']}: in {seen[p['psm_id']]} and {path}")
+            seen[p["psm_id"]] = path
+            n = i + 1
+            yield offset + i, p
+        offset += n
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--psms", required=True, help="the group's <group>.target.psms.txt")
+    parser.add_argument("--psms", nargs="+", required=True,
+                        help="the group's <group>.target.psms.txt, or its projects' <project>.cohort.target.psms.txt")
     parser.add_argument("--plan", required=True, help="andes cohort plan.json (each run's search modifications)")
     parser.add_argument("--ptm", required=True, help="Unimod accession of the site PTM, e.g. UNIMOD:21")
     parser.add_argument("--residues", required=True, help="residues the site PTM is localized on, e.g. STY")
@@ -244,7 +260,7 @@ def main():
         raise ValueError(f"run(s) not in the plan: {', '.join(missing)}")
     mods = {run: search_mods(run_mods(plan_runs[run])) for run in runs}
     rows = defaultdict(list)
-    for i, p in read_psms(args.psms):
+    for i, p in read_all(args.psms):
         if p["run"] not in runs or p["q"] > Q_VALUE_MAX:
             continue
         peptidoform, sequence, sites = to_proforma(p["peptide"], p["psm_id"], mods[p["run"]])

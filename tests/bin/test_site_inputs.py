@@ -226,3 +226,57 @@ def test_tmt10plex_name_resolves_to_tmt6plex_mass():
     tmt10 = site_inputs.search_mods(mods(["TMT10plex (K)", "TMT10plex (N-term)"], []))
     assert site_inputs.to_proforma("R.A+229.16293PEK+229.16293.L", "id", tmt10)[0] == (
         "[UNIMOD:737]-APEK[UNIMOD:737]")
+
+
+TMTPRO_PHOSPHO = mods(["Carbamidomethyl (C)", "TMTpro (K)", "TMTpro (N-term)"], ["Oxidation (M)", "Phospho (STY)"])
+COHORT_PEPTIDE = "R.P+304.20715LQLPGAEGPALS+79.96633DGEEGGGEPGAGGGAAGAAGAGR.R"
+
+
+def run_files(tmp_path, files, plan, ptm, residues, runs, fails=False):
+    out = tmp_path / "psm"
+    done = subprocess.run([sys.executable, str(SCRIPT), "--psms", *map(str, files), "--plan", str(plan), "--ptm", ptm,
+                           "--residues", residues, "--runs", *runs, "--out-dir", str(out)],
+                          check=not fails, capture_output=True, text=True)
+    return done.stderr if fails else out
+
+
+def test_two_cohort_files_one_table_per_run(tmp_path):
+    plan = plan_file(tmp_path, {"G.g1": TMTPRO_PHOSPHO, "G.g2": TMTPRO_PHOSPHO, "P.p1": TMTPRO_PHOSPHO})
+    g = tmp_path / "G.cohort.target.psms.txt"
+    g.write_text(HEADER
+                 + psm("G.g1", 10, 3, 0.001, COHORT_PEPTIDE, "sp|P1|A")
+                 + psm("G.g2", 11, 3, 0.001, COHORT_PEPTIDE, "sp|P1|A"))
+    p = tmp_path / "P.cohort.target.psms.txt"
+    p.write_text(HEADER
+                 + psm("P.p1", 20, 3, 0.02, COHORT_PEPTIDE, "sp|P1|A")
+                 + psm("P.p1", 21, 4, 0.005, COHORT_PEPTIDE, "sp|P2|B"))
+    out = run_files(tmp_path, [g, p], plan, "UNIMOD:21", "STY", ["G.g1", "P.p1"])
+    assert sorted(f.name for f in out.iterdir()) == ["G.g1.psm.parquet", "P.p1.psm.parquet"]
+    g1 = pq.read_table(out / "G.g1.psm.parquet").to_pylist()
+    assert [(r["scan"], r["feature_id"]) for r in g1] == [([10], 0)]
+    assert g1[0]["peptidoform"] == "[UNIMOD:2016]-PLQLPGAEGPALS[UNIMOD:21]DGEEGGGEPGAGGGAAGAAGAGR"
+    p1 = pq.read_table(out / "P.p1.psm.parquet").to_pylist()
+    assert [(r["scan"], r["feature_id"], r["anchor_protein"]) for r in p1] == [([21], 3, "sp|P2|B")], \
+        "feature_id counts the rows of all files, in the order given"
+
+
+def test_header_only_file_is_fine(tmp_path):
+    plan = plan_file(tmp_path, {"G.g1": TMTPRO_PHOSPHO, "P.p1": TMTPRO_PHOSPHO})
+    g = tmp_path / "G.cohort.target.psms.txt"
+    g.write_text(HEADER)
+    p = tmp_path / "P.cohort.target.psms.txt"
+    p.write_text(HEADER + psm("P.p1", 21, 4, 0.005, COHORT_PEPTIDE, "sp|P2|B"))
+    out = run_files(tmp_path, [g, p], plan, "UNIMOD:21", "STY", ["G.g1", "P.p1"])
+    assert [f.name for f in out.iterdir()] == ["P.p1.psm.parquet"]
+    assert pq.read_table(out / "P.p1.psm.parquet").column("feature_id").to_pylist() == [0]
+
+
+def test_repeated_psmid_fails(tmp_path):
+    plan = plan_file(tmp_path, {"P.p1": TMTPRO_PHOSPHO})
+    g = tmp_path / "G.cohort.target.psms.txt"
+    p = tmp_path / "P.cohort.target.psms.txt"
+    for f in (g, p):
+        f.write_text(HEADER + psm("P.p1", 21, 4, 0.005, COHORT_PEPTIDE, "sp|P2|B"))
+    err = run_files(tmp_path, [g, p], plan, "UNIMOD:21", "STY", ["P.p1"], fails=True)
+    assert "P.p1/controllerType=0 controllerNumber=1 scan=21_21_1: in" in err
+    assert str(g) in err and str(p) in err

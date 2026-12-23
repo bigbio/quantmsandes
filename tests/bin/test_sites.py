@@ -132,3 +132,25 @@ def test_psm_without_flr_and_an_unassigned_alternative_is_not_counted(tmp_path):
     onsite_table(a, [row(0, "r1", "PEPSK", [no_flr(4, "S", "UNIMOD:21", True),
                                             no_flr(1, "P", "UNIMOD:21", False)])])
     assert run_sites(tmp_path, [a], residues="SP") == []
+
+
+def test_proteins_come_from_the_row_across_several_psm_files(tmp_path):
+    fasta = tmp_path / "db.fasta"
+    fasta.write_text(">sp|P1|A\nMKAAPEPSKLL\n>sp|P2|B\nGGPEPSKGG\n")
+    first = tmp_path / "G.cohort.target.psms.txt"
+    first.write_text(HEADER + "r1/scan=1_1_2\tr1\t1\t0.001\t0.001\tK.PEPS+79.96633K.L\tsp|P1|A\n")
+    empty = tmp_path / "H.cohort.target.psms.txt"
+    empty.write_text(HEADER)
+    second = tmp_path / "P.cohort.target.psms.txt"
+    second.write_text(HEADER + "r2/scan=2_2_2\tr2\t1\t0.001\t0.001\tK.PEPS+79.96633K.L\tsp|P2|B\n")
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"runs": [{"run": "r1", "project": "G"}, {"run": "r2", "project": "P"}], "units": []}))
+    onsite = tmp_path / "r2.UNIMOD_21.psm.parquet"
+    onsite_table(onsite, [row(1, "r2", "PEPSK", [candidate(4, "S", "UNIMOD:21", True, 0.001)])])
+    out = tmp_path / "UNIMOD_21.tsv"
+    subprocess.run([sys.executable, str(SCRIPT), "--onsite", str(onsite), "--psms", str(first), str(empty), str(second),
+                    "--fasta", str(fasta), "--plan", str(plan), "--ptm", "UNIMOD:21", "--residues", "STY",
+                    "--out", str(out)], check=True)
+    with out.open() as f:
+        rows = list(csv.DictReader(f, delimiter="\t"))
+    assert [(r["protein"], r["position"], r["psms"], r["studies"]) for r in rows] == [("sp|P2|B", "6", "1", "1")]
