@@ -1,0 +1,317 @@
+{
+ "units": [
+  {
+   "id": "search:t1",
+   "kind": "search",
+   "group": "tmt",
+   "run": "t1",
+   "needs": [],
+   "outputs": [
+    "runs/t1/t1.pin",
+    "runs/t1/t1.tmt.parquet",
+    ".done/search:t1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:t2",
+   "kind": "search",
+   "group": "tmt",
+   "run": "t2",
+   "needs": [],
+   "outputs": [
+    "runs/t2/t2.pin",
+    "runs/t2/t2.tmt.parquet",
+    ".done/search:t2"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l1",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l1",
+   "needs": [],
+   "outputs": [
+    "runs/l1/l1.pin",
+    "groups/lfq/quant/l1.ms1.parquet",
+    "groups/lfq/quant/l1.ms2.parquet",
+    "groups/lfq/quant/l1.quant.parquet",
+    ".done/search:l1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "search:l2",
+   "kind": "search",
+   "group": "lfq",
+   "run": "l2",
+   "needs": [],
+   "outputs": [
+    "runs/l2/l2.pin",
+    "groups/lfq/quant/l2.ms1.parquet",
+    "groups/lfq/quant/l2.ms2.parquet",
+    "groups/lfq/quant/l2.quant.parquet",
+    ".done/search:l2"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "rescore:tmt",
+   "kind": "rescore",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "search:t1",
+    "search:t2"
+   ],
+   "outputs": [
+    "groups/tmt/tmt.target.psms.txt",
+    "groups/tmt/tmt.decoy.psms.txt",
+    "groups/tmt/tmt.weights.txt",
+    ".done/rescore:tmt"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "tmt-finalize:tmt",
+   "kind": "tmt-finalize",
+   "group": "tmt",
+   "run": null,
+   "needs": [
+    "rescore:tmt"
+   ],
+   "outputs": [
+    "groups/tmt/qpx/quantms.feature.parquet",
+    "groups/tmt/qpx/quantms.pg.parquet",
+    ".done/tmt-finalize:tmt"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "rescore:lfq",
+   "kind": "rescore",
+   "group": "lfq",
+   "run": null,
+   "needs": [
+    "search:l1",
+    "search:l2"
+   ],
+   "outputs": [
+    "groups/lfq/lfq.target.psms.txt",
+    "groups/lfq/lfq.decoy.psms.txt",
+    "groups/lfq/lfq.weights.txt",
+    ".done/rescore:lfq"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "library:lfq",
+   "kind": "library",
+   "group": "lfq",
+   "run": null,
+   "needs": [
+    "rescore:lfq"
+   ],
+   "outputs": [
+    "groups/lfq/quant/library.parquet",
+    "groups/lfq/quant/alignment.parquet",
+    ".done/library:lfq"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "extract:lfq:l1",
+   "kind": "extract",
+   "group": "lfq",
+   "run": "l1",
+   "needs": [
+    "library:lfq"
+   ],
+   "outputs": [
+    "groups/lfq/quant/l1.extract.parquet",
+    ".done/extract:lfq:l1"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "extract:lfq:l2",
+   "kind": "extract",
+   "group": "lfq",
+   "run": "l2",
+   "needs": [
+    "library:lfq"
+   ],
+   "outputs": [
+    "groups/lfq/quant/l2.extract.parquet",
+    ".done/extract:lfq:l2"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  },
+  {
+   "id": "lfq-finalize:lfq",
+   "kind": "lfq-finalize",
+   "group": "lfq",
+   "run": null,
+   "needs": [
+    "extract:lfq:l1",
+    "extract:lfq:l2"
+   ],
+   "outputs": [
+    "groups/lfq/qpx/quantms.feature.parquet",
+    "groups/lfq/qpx/quantms.pg.parquet",
+    ".done/lfq-finalize:lfq"
+   ],
+   "size": {
+    "threads": 1,
+    "memory_gb": 1
+   },
+   "args": []
+  }
+ ],
+ "runs": [
+  {
+   "run": "t1",
+   "project": "PXD1",
+   "file": "/data/raw/t1.raw",
+   "dir": "runs/t1",
+   "stage_as": "t1.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M), Phospho (STY)"
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": [
+     "Oxidation (M)",
+     "Phospho (STY)"
+    ]
+   }
+  },
+  {
+   "run": "t2",
+   "project": "PXD1",
+   "file": "/data/raw/t2.raw",
+   "dir": "runs/t2",
+   "stage_as": "t2.raw",
+   "kind": "tmt",
+   "group": "tmt",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M)"
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": [
+     "Oxidation (M)"
+    ]
+   }
+  },
+  {
+   "run": "l1",
+   "project": "PXD2",
+   "file": "/data/raw/l1.raw",
+   "dir": "runs/l1",
+   "stage_as": "l1.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)",
+    "--variable-mods",
+    "Oxidation (M), Phospho (STY), GlyGly (K)"
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": [
+     "Oxidation (M)",
+     "Phospho (STY)",
+     "GlyGly (K)"
+    ]
+   }
+  },
+  {
+   "run": "l2",
+   "project": "PXD2",
+   "file": "/data/raw/l2.raw",
+   "dir": "runs/l2",
+   "stage_as": "l2.raw",
+   "kind": "lfq",
+   "group": "lfq",
+   "args": [
+    "--fixed-mods",
+    "Carbamidomethyl (C)"
+   ],
+   "mods": {
+    "fixed": [
+     "Carbamidomethyl (C)"
+    ],
+    "variable": []
+   }
+  }
+ ],
+ "groups": [
+  {
+   "name": "tmt",
+   "kind": "tmt",
+   "dir": "groups/tmt"
+  },
+  {
+   "name": "lfq",
+   "kind": "lfq",
+   "dir": "groups/lfq"
+  }
+ ]
+}

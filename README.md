@@ -55,23 +55,23 @@ report quality control with [pmultiqc](https://github.com/bigbio/pmultiqc).
 ## Status
 
 > [!WARNING]
-> quantmsandes is in early development. The repository currently holds the pipeline template
-> and the [design](docs/design.md); the workflow is not runnable yet.
+> quantmsandes is in early development. Cohort mode (below) is the runnable workflow; its
+> parameters and outputs may change between releases.
 
-Planned workflow for DDA label-free and TMT/iTRAQ data:
+Cohort mode needs an andes build that provides `andes cohort` (`plan`, `search`, `stage`).
+The pipeline plans the whole cohort once, then runs each planned unit as its own task:
 
-1. **Input validation:** SDRF parsing and validation with
-   [sdrf-pipelines](https://github.com/bigbio/sdrf-pipelines).
-2. **Search:** andes builds its fragment index once, then searches each run (Thermo `.raw`,
-   Bruker `.d` and mzML are read directly).
-3. **PSM rescoring:** one [Percolator](https://github.com/percolator/percolator) run over all
-   runs, on andes's features plus predicted retention-time and fragment features that andes
-   computes during the search.
-4. **Quantification:** andes label-free quantification with match-between-runs, or reporter
-   ion quantification for TMT/iTRAQ.
-5. **Protein inference:** andes protein inference.
-6. **Protein quantification:** [mokume](https://github.com/bigbio/mokume).
-7. **Quality control:** [pmultiqc](https://github.com/bigbio/pmultiqc).
+| Step | What runs | Result |
+| ---- | --------- | ------ |
+| Config | `COHORT_CONFIG` reads the SDRF(s) and writes `cohort.yaml` | `cohort.yaml` |
+| Plan | `COHORT_PLAN` runs `andes cohort plan` | `plan.json`: runs, groups, units and their needs |
+| Search | one task per run (`andes cohort search`) | PIN and quantification tables per run |
+| Group stages | `andes cohort stage` per unit: rescore, library, extract, then `lfq-finalize` or `tmt-finalize` | `groups/<g>/qpx/` QPX feature and protein-group parquet |
+| Site localization | onsite (LucXor) for phospho (STY), acetyl (K) and GG (K) found in a run's variable modifications | `groups/<g>/sites/UNIMOD_<n>.tsv` |
+
+Quantities for analysis are not taken from the andes protein intensities. Run
+[mokume](https://github.com/bigbio/mokume) on the published QPX feature files. See the
+[design](docs/design.md) for the task graph and the [usage](docs/usage.md) for parameters and outputs.
 
 The containers come from [quantms-containers](https://github.com/bigbio/quantms-containers).
 
@@ -80,15 +80,36 @@ The containers come from [quantms-containers](https://github.com/bigbio/quantms-
 > [!NOTE]
 > If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/get_started/environment_setup/overview) on how to set up Nextflow.
 
-Once the workflow is available, a run will look like:
+One project (an SDRF):
 
 ```bash
 nextflow run bigbio/quantmsandes \
    -profile <docker/singularity/.../institute> \
-   --input experiment.sdrf.tsv \
+   --input PXD000001.sdrf.tsv \
+   --root_folder <RAW_FOLDER> \
    --database proteins.fasta \
+   --andes_config andes.yaml \
+   --andes_index_cache_dir <INDEX_CACHE> \
+   --andes_container <ANDES_IMAGE> \
    --outdir <OUTDIR>
 ```
+
+A cohort: `--input` is a TSV with the columns `project` and `sdrf`, one project per row:
+
+```text
+project	sdrf
+PXD000001	PXD000001.sdrf.tsv
+PXD000002	PXD000002.sdrf.tsv
+```
+
+```bash
+nextflow run bigbio/quantmsandes -profile <...> --input cohort.tsv --cohort_name my_cohort \
+   --root_folder <RAW_FOLDER> --database proteins.fasta --andes_index_cache_dir <INDEX_CACHE> \
+   --andes_container <ANDES_IMAGE> --onsite_container <ONSITE_IMAGE> --trfp_container <TRFP_IMAGE> \
+   --outdir <OUTDIR>
+```
+
+Add `-resume` to rerun only the units whose inputs changed or that did not finish.
 
 > [!WARNING]
 > Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/running/run-pipelines#using-parameter-files).

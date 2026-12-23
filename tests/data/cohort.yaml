@@ -1,0 +1,4 @@
+io:
+  database: /db/h.fasta
+cohort:
+  name: demo

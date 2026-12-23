@@ -1,0 +1,182 @@
+nextflow_function {
+
+    name "Test Plan.units"
+    script "tests/plan.nf"
+    function "planUnits"
+    tag "plan"
+
+    test("keeps the seven scheduling keys") {
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            def units = function.result
+            assert units.size() == 7
+            assert units.every { it.keySet() as List == ['id', 'kind', 'group', 'run', 'needs', 'outputs', 'size'] }
+            assert units.findAll { it.run == null }.size() > 0
+            assert units.findAll { it.run == null }.every { it.kind.endsWith('finalize') || it.group }
+            assert units.find { it.kind == 'search' }.size.keySet() == ['threads', 'memory_gb'] as Set
+        }
+    }
+
+    test("fails without a units list") {
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/noplan.json"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("no 'units' list")
+        }
+    }
+
+    test("accepts a plan whose groups all have a finalize unit") {
+
+        function "checkGroups"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-tmt-lfq.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == true
+        }
+    }
+
+    test("refuses a dda or xl group, naming it and its kind") {
+
+        function "checkGroups"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-dda-xl.json"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            def out = function.stdout.toString()
+            assert out.contains("dda (kind dda)")
+            assert out.contains("xl (kind xl)")
+            assert out.contains("supports LFQ and TMT groups")
+            assert !out.contains("tmt (kind")
+        }
+    }
+
+    test("reads the id, group and raw file of each run") {
+
+        function "planRuns"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/plan-tmt-lfq.json"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result == [
+                [run: 't1', group: 'tmt', file: '/data/raw/t1.raw'],
+                [run: 't2', group: 'tmt', file: '/data/raw/t2.raw'],
+                [run: 'l1', group: 'lfq', file: '/data/raw/l1.raw'],
+                [run: 'l2', group: 'lfq', file: '/data/raw/l2.raw'],
+            ]
+        }
+    }
+
+    test("reads one SDRF as a cohort of one project") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/PXD000001.sdrf.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result[0] == ['PXD000001']
+            assert function.result[1][0].endsWith('/tests/data/PXD000001.sdrf.tsv')
+        }
+    }
+
+    test("reads a cohort TSV, relative SDRFs from its folder") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/cohort.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.success
+            assert function.result[0] == ['PXD1', 'PXD2']
+            assert function.result[1][0].endsWith('/tests/data/PXD000001.sdrf.tsv')
+            assert function.result[1][1] == '/abs/b.sdrf.tsv'
+        }
+    }
+
+    test("refuses a project name that cannot name a staged SDRF") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/cohort-bad.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("'PX/D2'")
+        }
+    }
+
+    test("refuses a project listed twice") {
+
+        function "sdrfsOf"
+
+        when {
+            function {
+                """
+                input[0] = "\${projectDir}/tests/data/cohort-twice.tsv"
+                """
+            }
+        }
+
+        then {
+            assert function.failed
+            assert function.stdout.toString().contains("projects listed twice: PXD1")
+        }
+    }
+}

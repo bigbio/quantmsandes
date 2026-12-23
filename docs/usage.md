@@ -4,61 +4,64 @@
 
 ## Introduction
 
-<!-- TODO nf-core: Add documentation about anything specific to running your pipeline. For general topics, please point to (and add to) the main nf-core website. -->
+quantmsandes runs the [andes](https://github.com/bigbio/andes) search engine over a cohort: one
+or more projects described by SDRF files. Cohort mode requires an andes build that provides
+`andes cohort` (`plan`, `search`, `stage`); pass its image with `--andes_container`.
 
-## Samplesheet input
+## Inputs
 
-You will need to create a samplesheet with information about the samples you would like to analyse before running the pipeline. Use this parameter to specify its location. It has to be a comma-separated file with 3 columns, and a header row as shown in the examples below.
+| Parameter | Required | Description |
+| --------- | -------- | ----------- |
+| `--input` | yes | One SDRF, or a TSV with the columns `project` and `sdrf` listing the SDRFs of a cohort. A single SDRF is a cohort of one; its project name is the file name without `.sdrf` and the extension. Relative SDRF paths in the TSV are resolved against the TSV's folder. |
+| `--root_folder` | yes | Folder with the raw files (`.raw`, `.d`, `.d.zip`), in any layout below it. |
+| `--database` | yes | Protein FASTA database. |
+| `--andes_config` | no | andes YAML with search, rescoring, quantification and cohort settings (`cohort.overrides`, `cohort.exclude`). Pipeline parameters take precedence. |
+| `--andes_index_cache_dir` | yes | Directory shared by all tasks for andes index files. |
+| `--cohort_name` | no | Name of the cohort (default `cohort`). |
+| `--andes_container`, `--onsite_container`, `--trfp_container` | per profile | Images for andes, onsite and ThermoRawFileParser. |
 
-```bash
---input '[path to samplesheet file]'
+A cohort TSV (tab-separated):
+
+```text
+project	sdrf
+PXD000001	PXD000001.sdrf.tsv
+PXD000002	PXD000002.sdrf.tsv
 ```
 
-### Multiple runs of the same sample
-
-The `sample` identifiers have to be the same when you have re-sequenced the same sample more than once e.g. to increase sequencing depth. The pipeline will concatenate the raw reads before performing any downstream analysis. Below is an example for the same sample sequenced across 3 lanes:
-
-```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP1,AEG588A1_S1_L003_R1_001.fastq.gz,AEG588A1_S1_L003_R2_001.fastq.gz
-CONTROL_REP1,AEG588A1_S1_L004_R1_001.fastq.gz,AEG588A1_S1_L004_R2_001.fastq.gz
-```
-
-### Full samplesheet
-
-The pipeline will auto-detect whether a sample is single- or paired-end using the information provided in the samplesheet. The samplesheet can have as many columns as you desire, however, there is a strict requirement for the first 3 columns to match those defined in the table below.
-
-A final samplesheet file consisting of both single- and paired-end data may look something like the one below. This is for 6 samples, where `TREATMENT_REP3` has been sequenced twice.
-
-```csv title="samplesheet.csv"
-sample,fastq_1,fastq_2
-CONTROL_REP1,AEG588A1_S1_L002_R1_001.fastq.gz,AEG588A1_S1_L002_R2_001.fastq.gz
-CONTROL_REP2,AEG588A2_S2_L002_R1_001.fastq.gz,AEG588A2_S2_L002_R2_001.fastq.gz
-CONTROL_REP3,AEG588A3_S3_L002_R1_001.fastq.gz,AEG588A3_S3_L002_R2_001.fastq.gz
-TREATMENT_REP1,AEG588A4_S4_L003_R1_001.fastq.gz,
-TREATMENT_REP2,AEG588A5_S5_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L003_R1_001.fastq.gz,
-TREATMENT_REP3,AEG588A6_S6_L004_R1_001.fastq.gz,
-```
-
-| Column    | Description                                                                                                                                                                            |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sample`  | Custom sample name. This entry will be identical for multiple sequencing libraries/runs from the same sample. Spaces in sample names are automatically converted to underscores (`_`). |
-| `fastq_1` | Full path to FastQ file for Illumina short reads 1. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-| `fastq_2` | Full path to FastQ file for Illumina short reads 2. File has to be gzipped and have the extension ".fastq.gz" or ".fq.gz".                                                             |
-
-An [example samplesheet](../assets/samplesheet.csv) has been provided with the pipeline.
+The full parameter list is generated from `nextflow_schema.json`; see `nextflow run bigbio/quantmsandes --help`.
 
 ## Running the pipeline
 
-The typical command for running the pipeline is as follows:
+One project:
 
 ```bash
-nextflow run bigbio/quantmsandes --input ./samplesheet.csv --outdir ./results  -profile docker
+nextflow run bigbio/quantmsandes -profile singularity \
+    --input PXD000001.sdrf.tsv --root_folder <RAW_FOLDER> --database proteins.fasta \
+    --andes_config andes.yaml --andes_index_cache_dir <INDEX_CACHE> \
+    --andes_container <ANDES_IMAGE> --outdir <OUTDIR>
 ```
 
-This will launch the pipeline with the `docker` configuration profile. See below for more information about profiles.
+A cohort of several projects:
+
+```bash
+nextflow run bigbio/quantmsandes -profile singularity \
+    --input cohort.tsv --cohort_name my_cohort --root_folder <RAW_FOLDER> \
+    --database proteins.fasta --andes_index_cache_dir <INDEX_CACHE> \
+    --andes_container <ANDES_IMAGE> --onsite_container <ONSITE_IMAGE> --trfp_container <TRFP_IMAGE> \
+    --outdir <OUTDIR>
+```
+
+Site localization needs `--onsite_container` and `--trfp_container`. The `slurm` profile
+(SLURM with Singularity) shows the settings for a shared-filesystem cluster.
+
+The spectrum files, the cohort config, the protein database and every project's SDRF are
+staged into each task that reads them (the SDRFs as `sdrf/<project>.sdrf.tsv`), and andes
+reads those staged copies. Two folders are still read by their paths and must be visible to
+the tasks: `--root_folder`, which planning lists to find each run's spectrum file, and
+`--andes_index_cache_dir`, the index cache the searches share. Executors that cannot see
+them (for example cloud batch without a shared filesystem) are not supported yet.
+
+This will launch the pipeline with the chosen configuration profile. See below for more information about profiles.
 
 Note that the pipeline will create the following files in your working directory:
 
@@ -79,18 +82,26 @@ Pipeline settings can be provided in a `yaml` or `json` file via `-params-file <
 The above pipeline run specified with a params file in yaml format:
 
 ```bash
-nextflow run bigbio/quantmsandes -profile docker -params-file params.yaml
+nextflow run bigbio/quantmsandes -profile singularity -params-file params.yaml
 ```
 
 with:
 
 ```yaml title="params.yaml"
-input: './samplesheet.csv'
+input: './cohort.tsv'
+root_folder: '/data/raw'
+database: './proteins.fasta'
+andes_index_cache_dir: '/data/index'
+andes_container: 'andes.sif'
 outdir: './results/'
-<...>
 ```
 
 You can also generate such `YAML`/`JSON` files via [nf-core/launch](https://nf-co.re/launch).
+
+## Resuming
+
+`-resume` reruns only the units whose inputs changed or that did not finish; finished searches
+and group stages are reused. Searches retry twice with 1.5 and 2 times the planned memory.
 
 ### Updating the pipeline
 

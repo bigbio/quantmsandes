@@ -1,0 +1,1 @@
+PSMId	filename	score	q-value	posterior_error_prob	peptide	proteinIds
