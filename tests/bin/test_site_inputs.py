@@ -310,3 +310,27 @@ def test_a_label_on_the_n_terminus_or_the_first_residue_reads_as_n_terminal():
         site_inputs.to_proforma("K.S+304.20715EPK+304.20715.A", "id", m)
     with pytest.raises(ValueError, match="ambiguous"):
         site_inputs.to_proforma("K.S+304.20715EPK+304.20715.A", "id", m, ptm="UNIMOD:2016")
+
+
+LSCC_ACETYL = (["Carbamidomethyl (C)", "TMT6plex (K)"],
+               ["Oxidation (M)", "TMT6plex (N-term)", "Acetyl (Protein N-term)", "Acetyl (K)"])
+
+
+def test_a_protein_n_terminal_modification_is_not_read_on_an_internal_peptide():
+    """+271.17350 on a first K is TMT6plex on the N-terminus and Acetyl on K, or a protein
+    N-terminal Acetyl and TMT6plex on K; after a tryptic cleavage the peptide is not at the
+    protein N-terminus, so only the first reading is possible."""
+    m = site_inputs.search_mods(mods(*LSCC_ACETYL))
+    proforma, _, sites = site_inputs.to_proforma("K.K+271.17350PEPR.A", "id", m, ptm="UNIMOD:1")
+    assert proforma == "[UNIMOD:737]-K[UNIMOD:1]PEPR"
+    assert sites == [(1, "K", "UNIMOD:1")]
+
+
+def test_an_ambiguous_site_ptm_at_the_protein_n_terminus_is_its_own_error():
+    """At the protein N-terminus both readings stay possible and one of them moves the site
+    PTM: the PSM cannot place it, which main() counts and skips."""
+    m = site_inputs.search_mods(mods(*LSCC_ACETYL))
+    with pytest.raises(site_inputs.AmbiguousDelta):
+        site_inputs.to_proforma("-.K+271.17350PEPR.A", "id", m, ptm="UNIMOD:1")
+    with pytest.raises(site_inputs.AmbiguousDelta):
+        site_inputs.to_proforma("M.K+271.17350PEPR.A", "id", m, ptm="UNIMOD:1")
