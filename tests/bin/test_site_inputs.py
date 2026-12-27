@@ -228,6 +228,13 @@ def test_tmt10plex_name_resolves_to_tmt6plex_mass():
         "[UNIMOD:737]-APEK[UNIMOD:737]")
 
 
+def test_itraq4plex_labels_split_from_a_phospho_delta():
+    itraq = site_inputs.search_mods(mods(["Carbamidomethyl (C)", "iTRAQ4plex (K)", "iTRAQ4plex (N-term)"],
+                                         ["Oxidation (M)", "Phospho (STY)"]))
+    assert site_inputs.to_proforma("R.A+144.10206PS+79.96633EK+144.10206.L", "id", itraq)[0] == (
+        "[UNIMOD:214]-APS[UNIMOD:21]EK[UNIMOD:214]")
+
+
 TMTPRO_PHOSPHO = mods(["Carbamidomethyl (C)", "TMTpro (K)", "TMTpro (N-term)"], ["Oxidation (M)", "Phospho (STY)"])
 COHORT_PEPTIDE = "R.P+304.20715LQLPGAEGPALS+79.96633DGEEGGGEPGAGGGAAGAAGAGR.R"
 

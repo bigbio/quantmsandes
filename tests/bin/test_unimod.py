@@ -15,6 +15,9 @@ import unimod  # noqa: E402
     ("Phosphorylation (STY)", "UNIMOD:21", 79.966331),
     ("TMT10plex (K)", "UNIMOD:737", 229.162932),
     ("TMTpro18 (N-term)", "UNIMOD:2016", 304.207146),
+    ("iTRAQ4plex (K)", "UNIMOD:214", 144.102063),
+    ("iTRAQ4plex (N-term)", "UNIMOD:214", 144.102063),
+    ("iTRAQ8plex (K)", "UNIMOD:730", 304.205360),
     ("Acetylation (Protein N-term)", "UNIMOD:1", 42.010565),
     ("Gln->pyro-Glu (N-term Q)", "UNIMOD:28", -17.026549),
 ])

@@ -11,6 +11,8 @@ MODS = [
     ("UNIMOD:121", 114.042927, ["GG", "GlyGly", "Ubiquitinyl"]),
     ("UNIMOD:737", 229.162932, ["TMT6plex", "TMT10plex", "TMT11plex", "TMT"]),
     ("UNIMOD:2016", 304.207146, ["TMTpro", "TMTpro16", "TMTpro18", "TMT16plex", "TMT18plex"]),
+    ("UNIMOD:214", 144.102063, ["iTRAQ4plex", "iTRAQ4"]),
+    ("UNIMOD:730", 304.205360, ["iTRAQ8plex", "iTRAQ8"]),
     ("UNIMOD:35", 15.994915, ["Oxidation"]),
     ("UNIMOD:4", 57.021464, ["Carbamidomethyl"]),
     ("UNIMOD:7", 0.984016, ["Deamidated", "Deamidation"]),
